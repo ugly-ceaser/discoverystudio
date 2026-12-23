@@ -51,14 +51,54 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"projects": {
+                  Row: {
+                    "client_role": string | null,"company": string | null,"created_at": string,"id": string,"name": string | null,"owner_id": string,"start_id": string,"steps_done": number,"type": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_role"?: string | null,"company"?: string | null,"created_at"?: string,"id"?: string,"name"?: string | null,"owner_id": string,"start_id": string,"steps_done"?: number,"type"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_role"?: string | null,"company"?: string | null,"created_at"?: string,"id"?: string,"name"?: string | null,"owner_id"?: string,"start_id"?: string,"steps_done"?: number,"type"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "projects_start_id_fkey"
+      columns: ["start_id"]
+isOneToOne: true
+      referencedRelation: "discovery_starts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sign_in_requests": {
+                  Row: {
+                    "created_at": string,"email": string,"id": number,"ip_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"id"?: never,"ip_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"id"?: never,"ip_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "app_health":
+            "allow_sign_in_email":
+{ Args: { "p_email": string,"p_ip_hash": string }; Returns: boolean
+                           },
+"app_health":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"open_start":
+{ Args: { "p_email": string,"p_start": string,"p_user": string }; Returns: string
                            },
 "record_discovery_start":
 { Args: { "p_consent_version": string,"p_email": string,"p_idea": string,"p_ip_hash": string }; Returns: string

@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
+import { getProject } from "@/features/projects/queries";
+import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
+import { SetupForm } from "@/features/projects/setup-form";
+import { requireUser } from "@/server/auth";
+
+export const metadata: Metadata = { title: "Project" };
+
+export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
+  const { supabase } = await requireUser();
+  const project = await getProject(supabase, (await params).id);
+  if (!project) notFound();
+
+  const idea = (
+    <blockquote className="max-w-2xl text-lg leading-relaxed break-words whitespace-pre-wrap">
+      <mark className="marker">{project.idea}</mark>
+    </blockquote>
+  );
+  const step = chooseStep(project.steps_done, (await searchParams).step);
+  if (step) {
+    return (
+      <>
+        <p className="text-muted mb-2 text-sm font-semibold">Your idea, in your words</p>
+        {idea}
+        <SetupForm id={project.id} step={step} stepsDone={project.steps_done} values={project} />
+      </>
+    );
+  }
+
+  const details = [
+    { label: "Project name", value: project.name, step: 1 },
+    { label: "Building", value: PROJECT_TYPES[project.type as ProjectType], step: 2 },
+    { label: "Company", value: project.company || "Not given", step: 3 },
+    { label: "Your role", value: project.client_role || "Not given", step: 3 },
+  ];
+  return (
+    <>
+      <PageHeader title={project.name ?? "Your project"} />
+      <div className="grid gap-10">
+        <EmptyState
+          title="Setup finished"
+          description="Everything is saved. The discovery questions aren’t ready yet, so there’s nothing else to do for now."
+        />
+        <Panel title="Your idea, in your words">{idea}</Panel>
+        <Panel title="Project details">
+          <dl className="divide-rule divide-y">
+            {details.map(({ label, value, step: editStep }) => (
+              <div
+                key={label}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-2 sm:grid-cols-[10rem_1fr_auto]"
+              >
+                <dt className="text-muted text-sm">{label}</dt>
+                <dd className="row-start-2 min-w-0 break-words sm:row-start-auto">{value}</dd>
+                <dd className="row-span-2 sm:row-span-1">
+                  <Link
+                    href={`/projects/${project.id}?step=${editStep}`}
+                    className="text-pine inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                  >
+                    Edit<span className="sr-only"> {label.toLowerCase()}</span>
+                  </Link>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+      </div>
+    </>
+  );
+}

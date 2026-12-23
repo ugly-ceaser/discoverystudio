@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+
+// Needs local Supabase (`npm run db:start`), whose test inbox catches the email.
+export const inbox = "http://127.0.0.1:55424/api/v1";
+
+type Message = { ID: string; From: { Name: string }; Subject: string; Text: string; HTML: string };
+
+/** Newest first. */
+export async function mailTo(email: string): Promise<Message[]> {
+  const query = encodeURIComponent(`to:"${email}"`);
+  const { messages } = await (await fetch(`${inbox}/search?query=${query}`)).json();
+  return Promise.all(
+    messages.map(async (m: Message) => (await fetch(`${inbox}/message/${m.ID}`)).json()),
+  );
+}
+
+export function linkIn(mail: Message) {
+  const link = new URL(mail.Text.match(/https?:\S+/)![0]);
+  return link.pathname + link.search;
+}
+
+export const newEmail = () => `e2e-${randomUUID()}@example.com`;
+
+/** Each test acts as a different visitor, so repeated runs do not reach the limits. */
+export const asNewVisitor = (page: Page) =>
+  page.setExtraHTTPHeaders({ "x-forwarded-for": randomUUID() });
+
+export async function start(page: Page, email: string, idea = "Online booking for my clinic") {
+  await page.goto("/");
+  await page.locator("#idea").fill(idea);
+  await page.getByRole("button", { name: "Start with this idea" }).click();
+  await page.locator("#start-email").fill(email);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Email my link" }).click();
+}
+
+export async function openNewestLink(page: Page, email: string) {
+  await page.goto(linkIn((await mailTo(email))[0]!));
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+/** Starts discovery and opens the link, ending on the first setup step. */
+export async function openProject(page: Page, email: string, idea?: string) {
+  await start(page, email, idea);
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await openNewestLink(page, email);
+  await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
+}
+
+export async function requestSignIn(page: Page, email: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email my sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeFocused();
+}

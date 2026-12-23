@@ -3,6 +3,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(16);
 
 -- Only this test's rows count towards the limits. Rolled back at the end.
+delete from public.projects;
 delete from public.discovery_starts;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.com'),

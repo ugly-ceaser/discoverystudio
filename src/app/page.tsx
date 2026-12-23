@@ -26,8 +26,14 @@ export default function HomePage() {
       <main>
         <section className="dawn relative isolate flex min-h-svh flex-col overflow-hidden">
           <DawnCanvas />
-          <div className={`${wrap} py-6`}>
+          <div className={`${wrap} on-pine flex items-center justify-between gap-4 py-6`}>
             <Logo reversed />
+            <Link
+              href="/sign-in"
+              className="inline-flex min-h-11 items-center font-semibold text-white underline-offset-4 hover:underline"
+            >
+              Sign in
+            </Link>
           </div>
           <div
             className={`${wrap} flex flex-1 flex-col items-center justify-between pt-10 pb-24 text-center sm:pt-[clamp(0.5rem,16svh-5.5rem,6rem)] sm:pb-[clamp(2rem,24svh-7rem,7rem)]`}
