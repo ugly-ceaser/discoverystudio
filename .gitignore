@@ -19,3 +19,6 @@ namecheap-order-*.pdf
 /docs/
 /brand/
 /.claude/
+
+# Vercel link
+.vercel

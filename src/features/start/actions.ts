@@ -2,17 +2,22 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { checkForm, type FieldErrors } from "@/lib/form";
+import { resumePath } from "@/features/projects/queries";
+import { checkForm, emailField, type FieldErrors } from "@/lib/form";
 import { log } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
+import { currentUser } from "@/server/auth";
+import { rememberVisit } from "@/server/visit";
 import { visitorHash } from "@/server/visitor";
 import { startSchema, type Start } from "./schema";
-import { confirmStart, requestStart } from "./service";
+import { openProject, requestSignIn, requestStart, resendLink } from "./service";
 
-export type StartResult =
+type LinkResult<T> =
   | { status: "sent"; email: string }
-  | { status: "invalid"; errors: FieldErrors<Start> }
+  | { status: "invalid"; errors: FieldErrors<T> }
   | { status: "limited" | "failed" };
+export type StartResult = LinkResult<Start>;
+export type SignInResult = LinkResult<{ email: string }>;
 
 export async function startDiscovery(input: unknown): Promise<StartResult> {
   const { data, errors } = checkForm(startSchema, input);
@@ -26,26 +31,61 @@ export async function startDiscovery(input: unknown): Promise<StartResult> {
   }
 }
 
-const linkSchema = z.object({ start: z.uuid(), token: z.string().min(1).max(200) });
+export async function signIn(input: unknown): Promise<SignInResult> {
+  const { data, errors } = checkForm(z.object({ email: emailField }), input);
+  if (errors) return { status: "invalid", errors };
+  try {
+    const status = await requestSignIn(data.email, await visitorHash());
+    return status === "sent" ? { status, email: data.email } : { status };
+  } catch (error) {
+    log.error("sign_in.request", { error });
+    return { status: "failed" };
+  }
+}
+
+const linkSchema = z.object({
+  start: z.uuid().optional(),
+  token: z.string().min(1).max(200),
+});
 
 /**
  * Uses the one-time link. This runs on a button press, not when the page opens,
  * because some mail scanners open every link and would use it up.
  */
-export async function openStart(form: FormData) {
+export async function openLink(form: FormData) {
   const link = linkSchema.safeParse(Object.fromEntries(form));
   if (!link.success) redirect("/start/confirm");
+  const { start, token } = link.data;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    token_hash: link.data.token,
-    type: "email",
-  });
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash: token, type: "email" });
   if (error || !data.user) {
     // Someone who opens their used link again, while still signed in, carries on.
-    const { data: current } = await supabase.auth.getUser();
-    redirect(current.user ? "/start/confirmed" : "/start/confirm");
+    const user = await currentUser();
+    if (user) redirect(await resumePath(user.supabase));
+    redirect(start ? `/start/confirm?start=${start}` : "/start/confirm");
   }
-  await confirmStart(link.data.start, data.user);
-  redirect("/start/confirmed");
+  await rememberVisit();
+  const project = start ? await openProject(start, data.user) : null;
+  redirect(project ? `/projects/${project}` : await resumePath(supabase));
+}
+
+export async function sendNewLink(form: FormData) {
+  const start = z.uuid().safeParse(form.get("start"));
+  if (!start.success) redirect("/sign-in");
+  let result: "sent" | "limited" | "failed";
+  try {
+    result = await resendLink(start.data, await visitorHash());
+  } catch (error) {
+    log.error("start.resend", { error });
+    result = "failed";
+  }
+  redirect(`/start/confirm?start=${start.data}&result=${result}`);
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  // This device only. Other devices stay signed in.
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/");
 }

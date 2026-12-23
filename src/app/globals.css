@@ -72,6 +72,27 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+  .spinner {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    border: 2px solid;
+    border-right-color: transparent;
+    border-radius: 50%;
+  }
+  .link-hint {
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+    background: var(--color-highlight);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  /* The short wait keeps quick page changes from flashing. */
+  .link-hint[data-pending] {
+    transform: scaleX(0.9);
+    transition: transform 4s cubic-bezier(0.1, 0.8, 0.2, 1) 80ms;
+  }
   /* Drawn here because browsers shift the built-in checkbox color on hover. */
   .checkbox {
     border: 2px solid var(--color-pine);
@@ -100,13 +121,51 @@
       scroll-behavior: smooth;
     }
     mark.marker {
-      animation: marker-draw 450ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: marker-draw 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--at, 0ms) backwards;
     }
     /* Things come into focus, like an idea becoming clear. Never hidden, only blurred. */
     .focus-in {
       animation: come-into-focus 1.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* The PRD on the sign-in page: the sheet rises, then lines are written onto it. */
+    .sheet-in {
+      animation: rise 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .write-in {
+      animation: write 900ms cubic-bezier(0.65, 0, 0.35, 1) var(--at, 0ms) backwards;
+    }
+    /* The hour runs out once, then the clock stops. */
+    .clock-hand {
+      animation: spin 2.4s cubic-bezier(0.65, 0, 0.35, 1) 500ms;
+      transform-origin: 276px 226px;
+    }
+    .tick-in {
+      stroke-dasharray: 1;
+      animation: tick 500ms ease-out 900ms backwards;
+    }
+    .spinner {
+      animation: spin 700ms linear infinite;
+    }
+    .play-on-view:not([data-playing]) :not(.focus-in) {
+      animation-play-state: paused;
+    }
     @supports (animation-timeline: view()) {
+      .grow-on-scroll,
+      .rise-on-scroll,
+      .tick-on-scroll {
+        animation: grow linear both;
+        animation-timeline: view();
+        animation-range: cover 12% cover 38%;
+        transform-box: fill-box;
+        transform-origin: left;
+      }
+      .rise-on-scroll {
+        animation-name: rise;
+      }
+      .tick-on-scroll {
+        stroke-dasharray: 1;
+        animation-name: tick;
+      }
       .focus-on-scroll {
         animation: come-into-focus linear both;
         animation-timeline: view();
@@ -117,6 +176,34 @@
   @keyframes come-into-focus {
     from {
       filter: blur(18px);
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(45%);
+    }
+  }
+  @keyframes write {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes tick {
+    from {
+      stroke-dashoffset: 1;
     }
   }
   @keyframes marker-draw {

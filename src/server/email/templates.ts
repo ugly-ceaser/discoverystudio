@@ -72,6 +72,17 @@ export function startEmail(link: string) {
   });
 }
 
+/** For someone coming back, or whose first link was used or ran out. */
+export function signInEmail(link: string) {
+  return render({
+    subject: "Continue your product discovery",
+    title: "Pick up where you left off",
+    body: "Everything you’ve saved is waiting. Open your private link to sign in.",
+    action: { label: "Continue discovery", href: link },
+    note: "This link works once and lasts for 1 hour. If you didn’t ask for it, ignore this email.",
+  });
+}
+
 /** Goes to the team only. Replying answers the visitor. */
 export function enquiryEmail({
   name,

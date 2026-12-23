@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Keeps the public dev site out of search results.
+          ...(process.env.VERCEL_ENV === "preview"
+            ? [{ key: "X-Robots-Tag", value: "noindex" }]
+            : []),
           // Only on a real HTTPS site. On localhost it would pin the browser to HTTPS.
           ...(isProd && isHttps
             ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
