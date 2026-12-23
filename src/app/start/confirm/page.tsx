@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MessagePage } from "@/components/errors/message-page";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { DiscoveryWelcome } from "@/features/discovery/welcome";
 import { openLink, sendNewLink } from "@/features/start/actions";
 
 export const metadata: Metadata = {
@@ -17,15 +18,13 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/start/co
 
   if (typeof token === "string") {
     return (
-      <MessagePage
-        title="Continue your discovery"
-        message="This confirms it’s you and opens your project."
-        actions={
-          <form action={openLink}>
+      <DiscoveryWelcome
+        action={openLink}
+        fields={
+          <>
             {startField}
             <input type="hidden" name="token" value={token} />
-            <Button type="submit">Continue</Button>
-          </form>
+          </>
         }
       />
     );

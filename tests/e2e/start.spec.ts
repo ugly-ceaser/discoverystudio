@@ -24,18 +24,18 @@ test("a visitor starts discovery with one private link", async ({ page, browser 
   await page.goto(path);
   await page.goto(path);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).first().click();
   await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
   await expect(page.getByText("Patients <b>phone</b> all day.")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   // Used link: fine for the person signed in, useless to anyone else.
   await page.goto(path);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).last().click();
   await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
   const stranger = await browser.newPage();
   await stranger.goto(path);
-  await stranger.getByRole("button", { name: "Continue" }).click();
+  await stranger.getByRole("button", { name: "Continue" }).first().click();
   await expect(stranger.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
   // A new link goes to the owner's inbox, never to whoever holds the old one.
   await stranger.getByRole("button", { name: "Email me a new link" }).click();

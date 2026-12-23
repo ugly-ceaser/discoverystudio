@@ -37,7 +37,7 @@ export async function start(page: Page, email: string, idea = "Online booking fo
 
 export async function openNewestLink(page: Page, email: string) {
   await page.goto(linkIn((await mailTo(email))[0]!));
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).first().click();
 }
 
 /** Starts discovery and opens the link, ending on the first setup step. */

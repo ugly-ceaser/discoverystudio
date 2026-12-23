@@ -1,7 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-for (const path of ["/", "/consent", "/styleguide", "/no-such-page"]) {
+for (const path of [
+  "/",
+  "/start/confirm?token=preview",
+  "/sign-in",
+  "/consent",
+  "/styleguide",
+  "/no-such-page",
+]) {
   test(`${path} is accessible, fits the screen and has no console errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
