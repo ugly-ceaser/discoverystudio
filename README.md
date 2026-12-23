@@ -31,6 +31,12 @@ npm run dev
 - `dev` is for building and testing. Push new work here.
 - `main` is production. It only changes through a pull request from `dev`, once the checks pass.
 
+## Deployments
+
+Each push to `dev` or `main` runs the checks, copies that branch's GitHub environment secrets to Vercel, then deploys.
+`dev` uses the `preview` environment and `main` uses `production`. Change settings in GitHub, not Vercel, then re-run
+the latest workflow. Deleting a secret in GitHub does not delete it from Vercel.
+
 ## Checks
 
 | Command            | Purpose                                                                    |

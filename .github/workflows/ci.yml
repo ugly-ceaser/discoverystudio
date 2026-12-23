@@ -48,3 +48,47 @@ jobs:
       - run: npx supabase db start
       - run: npm run db:lint
       - run: npm run db:test
+
+  # GitHub secrets are the source of truth: copy them to Vercel, then deploy.
+  # NEXT_PUBLIC_ values are built into the site, so the copy must come first.
+  deploy:
+    needs: [app, database]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+    concurrency: deploy-${{ github.ref_name }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Vercel token is set
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Add VERCEL_TOKEN under Settings > Secrets and variables > Actions, then re-run this job."
+            exit 1
+          fi
+      - name: Copy settings to Vercel
+        env:
+          ALL: ${{ toJSON(secrets) }}
+          TARGET: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+        run: |
+          set -o pipefail
+          jq -n 'env.ALL | fromjson | to_entries
+            | map(select(.key | test("^(github_token$|VERCEL_)"; "i") | not)
+            | {key, value, type: "encrypted", target: [env.TARGET]})' > "$RUNNER_TEMP/settings.json"
+          echo "Copying: $(jq -r 'map(.key) | join(", ")' "$RUNNER_TEMP/settings.json")"
+          curl -sS --fail -X POST --data "@$RUNNER_TEMP/settings.json" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?upsert=true&teamId=$VERCEL_ORG_ID" |
+            jq -e '(.failed // []) | length == 0' > /dev/null
+      - name: Deploy production
+        if: github.ref_name == 'main'
+        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+      - name: Deploy the test site
+        if: github.ref_name != 'main'
+        run: |
+          url=$(npx --yes vercel@latest deploy --yes --token "$VERCEL_TOKEN")
+          # A fixed address, so emailed links always open the newest version.
+          npx --yes vercel@latest alias set "$url" discoverystudio-dev.vercel.app --scope "$VERCEL_ORG_ID" --token "$VERCEL_TOKEN"
