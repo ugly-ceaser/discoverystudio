@@ -59,9 +59,7 @@ jobs:
   # NEXT_PUBLIC_ values are built into the site, so the copy must come first.
   deploy:
     needs: [app, database]
-    # Only main for now. dev runs on a local database, which an online site cannot reach.
-    # Once dev has its own online database, remove the main condition.
-    if: github.event_name == 'push' && github.ref_name == 'main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
     concurrency: deploy-${{ github.ref_name }}

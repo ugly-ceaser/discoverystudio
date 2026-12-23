@@ -33,11 +33,13 @@ npm run dev
 
 ## Deployments
 
-Each push runs the checks. A push to `main` then copies the GitHub `production` secrets to Vercel and deploys.
-Change settings in GitHub, not Vercel, then re-run the latest workflow. Deleting a secret in GitHub does not delete it
-from Vercel.
+Each push to `dev` or `main` runs the checks, copies that branch's GitHub environment secrets to Vercel, then deploys.
+`dev` uses the `preview` environment and its own Supabase project. `main` uses `production` and a separate one, so test
+data never reaches production. Automated tests use the local database (`npx supabase start`).
 
-`dev` is not deployed: it uses the local Supabase database (`npx supabase start`) and never the production one.
+Change settings in GitHub, not Vercel, then re-run the latest workflow. Deleting a secret in GitHub does not delete it
+from Vercel. New migrations are not applied online automatically: apply them to the dev project before pushing to `dev`,
+and to production before merging to `main`.
 
 New setting? Add its name to `.env.example` and the "Copy settings to Vercel" step, and its value to both GitHub
 environments. The deploy stops with an error if one is missing.
