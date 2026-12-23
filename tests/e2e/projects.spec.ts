@@ -47,7 +47,7 @@ test("a client leaves halfway and carries on from another device", async ({ page
   await phone.getByRole("button", next).click();
   await phone.getByLabel("Your role").fill("Founder");
   await phone.getByRole("button", next).click();
-  await expect(phone.getByText("Setup finished")).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
   await expect(phone.getByText("Founder")).toBeVisible();
   expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
   await phoneContext.close();
@@ -60,7 +60,7 @@ test("a client leaves halfway and carries on from another device", async ({ page
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Clinic diary" })).toBeVisible();
   await page.goto("/projects");
-  await expect(page.getByRole("link", { name: "Open Clinic diary" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue Clinic diary" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

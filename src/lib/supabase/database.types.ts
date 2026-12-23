@@ -23,7 +23,47 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "discovery_starts": {
+            "ai_calls": {
+                  Row: {
+                    "cached_tokens": number | null,"created_at": string,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"outcome": string,"output_tokens": number | null,"project_id": string,"prompt_version": number,"purpose": string,"reserved_tokens": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cached_tokens"?: number | null,"created_at"?: string,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model": string,"outcome"?: string,"output_tokens"?: number | null,"project_id": string,"prompt_version": number,"purpose": string,"reserved_tokens": number
+                  }
+                  Update: {
+                    "cached_tokens"?: number | null,"created_at"?: string,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model"?: string,"outcome"?: string,"output_tokens"?: number | null,"project_id"?: string,"prompt_version"?: number,"purpose"?: string,"reserved_tokens"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_calls_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_sessions": {
+                  Row: {
+                    "bank_version": number,"created_at": string,"id": string,"max_questions": number,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bank_version": number,"created_at"?: string,"id"?: string,"max_questions"?: number,"project_id": string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "bank_version"?: number,"created_at"?: string,"id"?: string,"max_questions"?: number,"project_id"?: string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_sessions_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_starts": {
                   Row: {
                     "confirmed_at": string | null,"consent_version": string | null,"created_at": string,"email": string,"id": string,"idea": string,"ip_hash": string,"sent_at": string | null,"user_id": string | null
                   }
@@ -71,6 +111,52 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"questions": {
+                  Row: {
+                    "bank_key": string,"created_at": string,"hint": string | null,"id": string,"options": (string)[] | null,"project_id": string,"sequence": number,"status": string,"text": string,"topic": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bank_key": string,"created_at"?: string,"hint"?: string | null,"id"?: string,"options"?: (string)[] | null,"project_id": string,"sequence": number,"status"?: string,"text": string,"topic": string
+                  }
+                  Update: {
+                    "bank_key"?: string,"created_at"?: string,"hint"?: string | null,"id"?: string,"options"?: (string)[] | null,"project_id"?: string,"sequence"?: number,"status"?: string,"text"?: string,"topic"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "questions_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    }
+                  ]
+                },"responses": {
+                  Row: {
+                    "author_id": string,"created_at": string,"id": string,"idempotency_key": string,"original_text": string,"project_id": string,"question_id": string,"supersedes_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"id"?: string,"idempotency_key": string,"original_text": string,"project_id": string,"question_id": string,"supersedes_id"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"id"?: string,"idempotency_key"?: string,"original_text"?: string,"project_id"?: string,"question_id"?: string,"supersedes_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "responses_question_id_project_id_fkey"
+      columns: ["question_id","project_id"]
+isOneToOne: false
+      referencedRelation: "questions"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "responses_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: true
+      referencedRelation: "responses"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sign_in_requests": {
                   Row: {
                     "created_at": string,"email": string,"id": number,"ip_hash": string
@@ -91,11 +177,17 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "allow_sign_in_email":
+            "advance_discovery":
+{ Args: { "p_action": string,"p_bank_version"?: number,"p_key"?: string,"p_next"?: Json,"p_project": string,"p_question"?: string,"p_text"?: string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"allow_sign_in_email":
 { Args: { "p_email": string,"p_ip_hash": string }; Returns: boolean
                            },
 "app_health":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"correct_answer":
+{ Args: { "p_key": string,"p_project": string,"p_question": string,"p_replaces": string,"p_text": string,"p_user": string }; Returns: string
                            },
 "open_start":
 { Args: { "p_email": string,"p_start": string,"p_user": string }; Returns: string
@@ -105,6 +197,9 @@ isOneToOne: true
                            },
 "record_enquiry":
 { Args: { "p_email": string,"p_ip_hash": string,"p_message": string,"p_name": string }; Returns: string
+                           },
+"reserve_ai_call":
+{ Args: { "p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
                            }
           }
           Enums: {

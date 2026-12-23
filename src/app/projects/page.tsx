@@ -2,9 +2,16 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { listProjects } from "@/features/projects/queries";
+import { listProjects, projectPath } from "@/features/projects/queries";
 import { STEP_COUNT } from "@/features/projects/schema";
 import { requireUser } from "@/server/auth";
+
+const stages: Record<string, string> = {
+  new: "Ready for discovery",
+  in_progress: "In discovery",
+  paused: "Paused",
+  review: "Answers in",
+};
 
 export default async function ProjectsPage() {
   const { supabase } = await requireUser();
@@ -34,6 +41,7 @@ export default async function ProjectsPage() {
       <ul className="border-rule border-t">
         {projects.map((project) => {
           const ready = project.steps_done >= STEP_COUNT;
+          const finished = project.discovery === "review";
           const name = project.name ?? "Unnamed project";
           return (
             <li
@@ -44,17 +52,19 @@ export default async function ProjectsPage() {
                 <h2 className="text-lg break-words">{name}</h2>
                 <p className="text-muted mt-1 line-clamp-2 break-words">{project.idea}</p>
                 <div className="mt-2">
-                  <Badge tone={ready ? "confirmed" : "neutral"}>
-                    {ready ? "Setup finished" : `Setup: ${project.steps_done} of ${STEP_COUNT}`}
+                  <Badge tone={finished ? "confirmed" : "neutral"}>
+                    {ready
+                      ? stages[project.discovery ?? "new"]
+                      : `Setup: ${project.steps_done} of ${STEP_COUNT}`}
                   </Badge>
                 </div>
               </div>
               <ButtonLink
-                href={`/projects/${project.id}`}
-                variant={ready ? "secondary" : "primary"}
-                aria-label={`${ready ? "Open" : "Continue"} ${name}`}
+                href={projectPath(project)}
+                variant={finished ? "secondary" : "primary"}
+                aria-label={`${finished ? "Open" : "Continue"} ${name}`}
               >
-                {ready ? "Open" : "Continue"}
+                {finished ? "Open" : "Continue"}
               </ButtonLink>
             </li>
           );

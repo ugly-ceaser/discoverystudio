@@ -54,3 +54,16 @@ export async function requestSignIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Email my sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeFocused();
 }
+
+/** Goes through setup and stops before discovery. */
+export async function finishSetup(page: Page, email: string) {
+  await openProject(page, email);
+  const next = page.getByRole("button", { name: "Save and continue" });
+  await page.getByLabel("Project name").fill("Clinic booking");
+  await next.click();
+  await page.getByLabel("A mobile app").check();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Tell us about you" })).toBeVisible();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
+}

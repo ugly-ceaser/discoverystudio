@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { Answers } from "@/features/discovery/answers";
+import { getDiscovery } from "@/features/discovery/queries";
+import { DiscoveryStatus } from "@/features/discovery/status-card";
 import { getProject } from "@/features/projects/queries";
 import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
 import { SetupForm } from "@/features/projects/setup-form";
@@ -32,6 +34,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     );
   }
 
+  const discovery = await getDiscovery(supabase, project.id);
   const details = [
     { label: "Project name", value: project.name, step: 1 },
     { label: "Building", value: PROJECT_TYPES[project.type as ProjectType], step: 2 },
@@ -42,10 +45,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     <>
       <PageHeader title={project.name ?? "Your project"} />
       <div className="grid gap-10">
-        <EmptyState
-          title="Setup finished"
-          description="Everything is saved. The discovery questions aren’t ready yet, so there’s nothing else to do for now."
-        />
+        <DiscoveryStatus project={project.id} discovery={discovery} />
+        {discovery ? <Answers project={project.id} questions={discovery.questions} /> : null}
         <Panel title="Your idea, in your words">{idea}</Panel>
         <Panel title="Project details">
           <dl className="divide-rule divide-y">

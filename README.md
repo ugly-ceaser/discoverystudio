@@ -38,8 +38,8 @@ Each push to `dev` or `main` runs the checks, copies that branch's GitHub enviro
 data never reaches production. Automated tests use the local database (`npx supabase start`).
 
 Change settings in GitHub, not Vercel, then re-run the latest workflow. Deleting a secret in GitHub does not delete it
-from Vercel. New migrations are not applied online automatically: apply them to the dev project before pushing to `dev`,
-and to production before merging to `main`.
+from Vercel. Each deploy first applies new migrations to that branch's database, using `SUPABASE_DB_URL`. Without that secret it only checks that every table exists. If one fails, the deploy
+stops. The old version runs until the deploy ends, so a migration must not break it.
 
 New setting? Add its name to `.env.example` and the "Copy settings to Vercel" step, and its value to both GitHub
 environments. The deploy stops with an error if one is missing.
