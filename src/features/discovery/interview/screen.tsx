@@ -6,7 +6,9 @@ import { findCategory, stages } from "./categories";
 import { progress } from "./engine";
 import { getInterview } from "./queries";
 import { ResponseForm } from "./response-form";
+import { StillReading } from "./still-reading";
 import { completeTurn } from "./turn";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { requireUser } from "@/server/auth";
 
 type User = Awaited<ReturnType<typeof requireUser>>;
@@ -24,9 +26,16 @@ export async function InterviewScreen({
   const home = `/projects/${project.id}`;
   const interview = await getInterview(user.supabase, project.id);
   if (interview?.state === "thinking") {
-    // The last turn was cut off after the response was saved. Next reuses reads
-    // within one page load, so load the page again to see the new question.
-    await completeTurn(project.id, user.id, interview);
+    // Another request may still be choosing the next question. If it stopped halfway,
+    // this page takes over. Only one page can.
+    const { data: claim } = await createAdminClient().rpc("claim_turn", {
+      p_project: project.id,
+      p_user: user.id,
+    });
+    if (claim === "busy") return <StillReading />;
+    if (claim === "ok")
+      await completeTurn(project.id, user.id, { ...interview, version: interview.version + 1 });
+    // Next reuses reads within one page load, so load the page again for the new question.
     redirect(`${home}/discovery`);
   }
   if (!interview) redirect(home);

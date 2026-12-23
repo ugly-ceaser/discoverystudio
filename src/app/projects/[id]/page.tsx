@@ -7,6 +7,7 @@ import { Answers } from "@/features/discovery/answers";
 import { getDiscovery } from "@/features/discovery/queries";
 import { canAnswerMore, topicProgress } from "@/features/discovery/engine";
 import { InterviewAnswers } from "@/features/discovery/interview/answers";
+import { LeftOut } from "@/features/discovery/interview/left-out";
 import { nextTarget, progress, reopened } from "@/features/discovery/interview/engine";
 import { getInterview } from "@/features/discovery/interview/queries";
 import { DiscoveryStatus } from "@/features/discovery/status-card";
@@ -16,6 +17,9 @@ import { SetupForm } from "@/features/projects/setup-form";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Project" };
+
+// Opening the next question can include reading an answer with AI.
+export const maxDuration = 60;
 
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const { supabase } = await requireUser();
@@ -58,6 +62,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               topics={progress(interview.rules, interview.open?.category ?? null)}
               canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
             />
+            <LeftOut project={project.id} skips={interview.skips} />
             <InterviewAnswers project={project.id} questions={interview.questions} />
           </>
         ) : old ? (

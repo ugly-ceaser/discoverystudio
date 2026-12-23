@@ -1,0 +1,297 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AiRequest, AiResult } from "@/server/ai/ask";
+import { categories, LIMITS } from "./categories";
+import type { Interview, ItemState } from "./engine";
+import type { Draft } from "./prompts";
+import type { InterviewQuestion, LoadedInterview } from "./queries";
+import { completeTurn, learnFromEdit } from "./turn";
+
+vi.mock("server-only", () => ({}));
+const mocks = vi.hoisted(() => ({ ask: vi.fn(), refuse: vi.fn(), rpc: vi.fn(), calls: 0 }));
+vi.mock("@/server/ai/ask", () => ({ askAi: mocks.ask }));
+vi.mock("@/server/ai/ledger", () => ({ ledger: { refuse: mocks.refuse } }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    rpc: mocks.rpc,
+    from: (table: string) => {
+      const result =
+        table === "projects"
+          ? { data: { type: "website", discovery_starts: { idea: "Clinic booking" } }, error: null }
+          : { data: [], count: mocks.calls, error: null };
+      const query: Record<string, unknown> = {
+        then: (done: (value: unknown) => unknown) => Promise.resolve(result).then(done),
+      };
+      for (const step of ["select", "eq", "order", "single"]) query[step] = () => query;
+      return query;
+    },
+  }),
+}));
+
+type Ask = AiRequest<never>;
+type Input = { new: { question: string }[] };
+type Script = Record<string, (request: Ask, input: Input) => unknown>;
+/** Fake AI: a reply for each kind of call. Returning a string means that failure. */
+function script(replies: Script) {
+  mocks.ask.mockImplementation(async (request: Ask): Promise<AiResult<unknown>> => {
+    const reply = replies[request.purpose]?.(request, JSON.parse(request.input));
+    if (reply === undefined) throw new Error(`Unexpected call: ${request.purpose}`);
+    return typeof reply === "string"
+      ? { ok: false, reason: reply as "timeout", attempts: request.maxAttempts ?? 2 }
+      : { ok: true, data: reply, call: request.purpose, attempts: 1 };
+  });
+}
+const purposes = () => mocks.ask.mock.calls.map(([{ purpose }]) => purpose);
+
+const draft = (item: string, question = `What about ${item}?`): Draft => ({
+  item,
+  question,
+  meaning: "What it means.",
+  why: "Why it helps.",
+  multiple: false,
+  options: ["Yes", "No"].map((label) => ({ label, explanation: `${label} it is.` })),
+});
+const fine = { same_as: 0, already_answered: false, fits: true };
+const allFine = (_: Ask, input: Input) => ({
+  questions: input.new.map(() => fine),
+});
+const covered = (item = "business.what") => ({
+  findings: [
+    { item, kind: "requirement", statement: "A clinic", evidence: [{ from: 1, quote: "clinic" }] },
+  ],
+  items: [{ item, state: "covered" }],
+  skips: [],
+});
+
+/** One answered question, unless told otherwise. */
+function loaded(
+  change: { kind?: "answered" | "skipped" | "unsure"; text?: string; asked?: string[] } = {},
+  rules: Partial<Interview> = {},
+): LoadedInterview {
+  const asked = change.asked ?? ["business.what"];
+  const questions = asked.map((item, index): InterviewQuestion => ({
+    id: `q${index + 1}`,
+    sequence: index + 1,
+    category: item.split(".")[0]!,
+    item,
+    text: `Earlier question ${index + 1}?`,
+    why: "",
+    suggestions: [],
+    details: [],
+    multiple: true,
+    source: "ai",
+    status: change.kind ?? "answered",
+    revised: false,
+    response: {
+      id: `r${index + 1}`,
+      kind: change.kind ?? "answered",
+      text: change.text ?? "We run a clinic",
+      chosen: [],
+    },
+  }));
+  return {
+    state: "thinking",
+    version: 5,
+    questions,
+    open: null,
+    skips: [],
+    rules: {
+      limits: LIMITS,
+      asked: questions.map(({ category, item }) => ({ category, item })),
+      items: {},
+      skippedCategories: [],
+      notApplicable: [],
+      ...rules,
+    },
+  };
+}
+type Settled = {
+  p_items: Record<string, ItemState>;
+  p_learned: { findings: unknown[]; skips: { category: string }[] };
+  p_next?: { item: string; source: string; text: string; why: string };
+};
+const settled = (call = -1) => mocks.rpc.mock.calls.at(call)![1] as Settled;
+const prepared = (item: string) =>
+  categories.flatMap(({ items }) => items).find(({ key }) => key === item)!.question!.text;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.calls = 0;
+  mocks.rpc.mockResolvedValue({ data: "ok", error: null });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("a turn", () => {
+  it("saves what AI understood and asks the question it drafted", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded());
+    expect(purposes()).toEqual(["read_answer", "check_question"]);
+    expect(settled()).toMatchObject({
+      p_version: 5,
+      p_response: "r1",
+      p_items: { "business.what": "covered" },
+      p_learned: { findings: [{ classification: "INFERRED" }] },
+      p_next: { item: "business.why_now", source: "ai", why: "What it means. Why it helps." },
+    });
+  });
+
+  it("asks a follow-up only when something is missing", async () => {
+    script({
+      read_answer: () => ({
+        ...covered(),
+        items: [{ item: "business.what", state: "partly" }],
+        next_question: draft("business.what"),
+      }),
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded());
+    expect(settled().p_next).toMatchObject({ item: "business.what", source: "ai" });
+  });
+
+  it("refuses a repeated meaning, tries once more, then asks a prepared question", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      draft_question: (_, input) => {
+        expect(input).toMatchObject({ refused: { reasons: ["repeated_meaning"] } });
+        return { next_question: draft("business.why_now", "Again, why now?") };
+      },
+      check_question: (_, input) => ({
+        questions: input.new.map(({ question }) =>
+          question === prepared("business.why_now") ? fine : { ...fine, same_as: 1 },
+        ),
+      }),
+    });
+    await completeTurn("p", "u", loaded());
+    expect(purposes().filter((p) => p !== "check_question")).toEqual([
+      "read_answer",
+      "draft_question",
+    ]);
+    expect(mocks.refuse).toHaveBeenCalledTimes(2);
+    expect(settled().p_next).toMatchObject({
+      source: "prepared",
+      text: prepared("business.why_now"),
+    });
+    expect(settled().p_items["business.what"]).toBe("covered");
+  });
+
+  it("records a follow-up as unresolved instead of repeating the prepared question", async () => {
+    script({
+      read_answer: () => ({
+        ...covered(),
+        items: [{ item: "business.what", state: "unclear" }],
+        next_question: draft("business.what", "Two? Questions?"),
+      }),
+      draft_question: () => "invalid",
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded());
+    expect(settled().p_items).toEqual({ "business.what": "unresolved" });
+    expect(settled().p_next).toMatchObject({ item: "business.why_now", source: "prepared" });
+  });
+
+  it("leaves out a prepared question that would repeat something too", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: null }),
+      draft_question: () => "invalid",
+      check_question: (_, input) => ({
+        questions: input.new.map((__, index) => ({ ...fine, already_answered: index === 0 })),
+      }),
+    });
+    await completeTurn("p", "u", loaded());
+    expect(settled().p_items["business.why_now"]).toBe("unresolved");
+    expect(settled().p_next!.item).toBe("audience.who");
+  });
+
+  it.each(["timeout", "rejected", "off", "budget"])(
+    "carries on without AI after %s, and calls it no more",
+    async (reason) => {
+      script({ read_answer: () => reason });
+      await completeTurn("p", "u", loaded());
+      expect(purposes()).toEqual(["read_answer"]);
+      expect(settled().p_items).toEqual({ "business.what": "answered" });
+      expect(settled().p_next).toMatchObject({ item: "business.why_now", source: "prepared" });
+    },
+  );
+
+  it("does not show a draft that nobody could check", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      check_question: () => "timeout",
+    });
+    await completeTurn("p", "u", loaded());
+    expect(mocks.refuse).toHaveBeenCalledExactlyOnceWith("read_answer", ["unchecked"]);
+    expect(settled().p_next!.source).toBe("prepared");
+  });
+
+  it("does not start over when an earlier attempt used its tries", async () => {
+    mocks.calls = 2;
+    await completeTurn("p", "u", loaded());
+    expect(mocks.ask).not.toHaveBeenCalled();
+    expect(settled().p_next!.source).toBe("prepared");
+  });
+
+  it("does not read a skip, and keeps unsure as unsure", async () => {
+    script({
+      draft_question: () => ({ next_question: draft("business.why_now") }),
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded({ kind: "skipped", text: "" }));
+    expect(purposes()).toEqual(["draft_question", "check_question"]);
+    expect(settled().p_items).toEqual({ "business.what": "skipped" });
+
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded({ kind: "unsure", text: "Perhaps a clinic" }));
+    expect(settled().p_items).toEqual({ "business.what": "unsure" });
+  });
+
+  it("leaves out a topic only after a second look at the evidence", async () => {
+    const skips = [{ category: "design", reason: "Only staff see it", quote: "clinic" }];
+    const read_answer = () => ({ ...covered(), skips, next_question: draft("business.why_now") });
+    script({ read_answer, check_question: allFine, check_skip: () => ({ supported: [true] }) });
+    await completeTurn("p", "u", loaded());
+    expect(settled().p_learned.skips).toMatchObject([{ category: "design" }]);
+
+    script({ read_answer, check_question: allFine, check_skip: () => ({ supported: [false] }) });
+    await completeTurn("p", "u", loaded());
+    expect(settled().p_learned.skips).toEqual([]);
+  });
+
+  it("still opens the next question when the database refuses what AI found", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      check_question: allFine,
+    });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "refused" } });
+    await completeTurn("p", "u", loaded());
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(settled()).toMatchObject({
+      p_items: { "business.what": "answered" },
+      p_learned: { findings: [], skips: [] },
+      p_next: { source: "prepared" },
+    });
+  });
+
+  it("ends when nothing is left to ask", async () => {
+    const all = categories.flatMap(({ items }) => items.map(({ key }) => key));
+    const items = Object.fromEntries(all.map((key) => [key, "covered" as const]));
+    script({ read_answer: () => ({ ...covered(), next_question: null }) });
+    await completeTurn("p", "u", loaded({}, { items }));
+    expect(settled().p_next).toBeUndefined();
+  });
+});
+
+it("reads a changed answer once, without asking anything", async () => {
+  script({ read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }) });
+  await learnFromEdit("p", "u", loaded(), "q1");
+  expect(purposes()).toEqual(["read_answer"]);
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("learn_from_edit", expect.anything());
+
+  mocks.calls = 1;
+  await learnFromEdit("p", "u", loaded(), "q1");
+  expect(mocks.ask).toHaveBeenCalledTimes(1);
+});

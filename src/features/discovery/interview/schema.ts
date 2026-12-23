@@ -31,4 +31,5 @@ export const reviseSchema = z.object({
   replaces: z.uuid().nullable(),
   response: responseSchema,
 });
+export const reopenSchema = z.object({ category: z.string().max(50) });
 export const steerSchema = z.object({ version: z.int(), action: z.enum(["pause", "finish"]) });

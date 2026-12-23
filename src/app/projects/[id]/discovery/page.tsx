@@ -13,6 +13,9 @@ export const metadata: Metadata = { title: "Discovery" };
 
 const art = [AnswerArt, ScreenArt, PrioritiesArt];
 
+// Reading an answer with AI can take up to 30 seconds.
+export const maxDuration = 60;
+
 export default async function DiscoveryPage({
   params,
   searchParams,

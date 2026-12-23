@@ -16,7 +16,16 @@ export const LIMITS = {
 };
 export type Limits = typeof LIMITS;
 
-export type PreparedQuestion = { text: string; why: string; suggestions: string[] };
+export type PreparedQuestion = {
+  text: string;
+  /** What the question means, and why we ask, for someone who has never built software. */
+  why: string;
+  suggestions: string[];
+  /** What choosing each suggestion means, in the same order. */
+  details: string[];
+  /** Whether more than one suggestion can be true. */
+  multiple: boolean;
+};
 export type Item = {
   key: string;
   title: string;
@@ -37,13 +46,20 @@ export type Category = {
   items: Item[];
 };
 
-const must = (
-  key: string,
-  title: string,
-  text: string,
-  why: string,
-  suggestions: string[],
-): Item => ({ key, title, must: true, question: { text, why, suggestions } });
+type Suggestion = [label: string, detail: string];
+const ask = (text: string, why: string, options: Suggestion[], multiple = true) => ({
+  text,
+  why,
+  suggestions: options.map(([label]) => label),
+  details: options.map(([, detail]) => detail),
+  multiple,
+});
+const must = (key: string, title: string, question: PreparedQuestion): Item => ({
+  key,
+  title,
+  must: true,
+  question,
+});
 const useful = (key: string, title: string, question?: PreparedQuestion): Item => ({
   key,
   title,
@@ -68,26 +84,30 @@ export const categories: Category[] = [
       must(
         "business.what",
         "What the business does",
-        "What does your business or project do?",
-        "It tells us the setting your product has to work in.",
-        [
-          "We sell products",
-          "We provide a service",
-          "We run a community or charity",
-          "It’s a new idea",
-        ],
+        ask(
+          "What does your business or project do?",
+          "Tell us in a sentence or two what you offer, and to whom. It tells us the setting your product has to work in.",
+          [
+            ["We sell products", "People buy goods from you, online or in person."],
+            ["We provide a service", "People pay for your time, skill or help."],
+            ["We run a community or charity", "You bring people together or support a cause."],
+            ["It’s a new idea", "Nothing is running yet, and this would be the start."],
+          ],
+        ),
       ),
       must(
         "business.why_now",
         "Why now",
-        "Why do you want to build this now?",
-        "Knowing what changed helps us focus on what matters most.",
-        [
-          "We’re growing and need better tools",
-          "The way we work now causes problems",
-          "Customers keep asking for it",
-          "We’re starting something new",
-        ],
+        ask(
+          "Why do you want to build this now?",
+          "We’d like to know what changed or what is pushing you to start. It helps us focus on what matters most.",
+          [
+            ["We’re growing and need better tools", "What you use today can’t keep up."],
+            ["The way we work now causes problems", "Things get lost, take too long or go wrong."],
+            ["Customers keep asking for it", "People have told you they want this."],
+            ["We’re starting something new", "This is part of a new business or project."],
+          ],
+        ),
       ),
       useful("business.today", "How it works today"),
     ],
@@ -103,27 +123,54 @@ export const categories: Category[] = [
       must(
         "audience.who",
         "Who will use it",
-        "Who will use it?",
-        "Each kind of person may need different things from it.",
-        ["Customers", "Our own staff", "Managers or owners", "Partners or suppliers"],
+        ask(
+          "Who will use it?",
+          "Think of everyone who will open it, including people on your side. Each kind of person may need different things from it.",
+          [
+            ["Customers", "People who buy from you or use your service."],
+            ["Our own staff", "People who work for you and use it to do their job."],
+            ["Managers or owners", "People who check results and make decisions."],
+            ["Partners or suppliers", "Other businesses you work with."],
+          ],
+        ),
       ),
       must(
         "audience.needs",
         "What each group needs",
-        "What does each kind of person come to do?",
-        "It shows us what each person must be able to finish.",
-        ["Find information", "Buy or book something", "Manage work or orders", "Talk to someone"],
+        ask(
+          "What does each kind of person come to do?",
+          "For each group, tell us the main thing they want to get done. It shows us what each person must be able to finish.",
+          [
+            ["Find information", "They look something up and leave."],
+            ["Buy or book something", "They choose something and pay for it or reserve it."],
+            ["Manage work or orders", "They keep track of what has to be done."],
+            ["Talk to someone", "They want to ask a question or get help."],
+          ],
+        ),
       ),
-      useful("audience.access", "What each group must not see or change", {
-        text: "Is there anything some people should not be able to see or change?",
-        why: "It decides who gets which kind of access.",
-        suggestions: [
-          "Customers see only their own details",
-          "Staff can’t see money or reports",
-          "Only managers can change settings",
-          "Everyone can see everything",
-        ],
-      }),
+      useful(
+        "audience.access",
+        "What each group must not see or change",
+        ask(
+          "Is there anything some people should not be able to see or change?",
+          "Some information may be only for certain people. This decides who gets which kind of access.",
+          [
+            [
+              "Customers see only their own details",
+              "One customer can never see another customer’s information.",
+            ],
+            [
+              "Staff can’t see money or reports",
+              "Income and results stay with the people in charge.",
+            ],
+            [
+              "Only managers can change settings",
+              "Others can use it, but not change how it works.",
+            ],
+            ["Everyone can see everything", "Nothing needs to be hidden from anyone."],
+          ],
+        ),
+      ),
     ],
   },
   {
@@ -137,26 +184,30 @@ export const categories: Category[] = [
       must(
         "goals.problem",
         "The main problem",
-        "What is the main problem you want this to solve?",
-        "The first version should fix the thing that matters most.",
-        [
-          "Too much work is done by hand",
-          "Customers can’t find or reach us",
-          "Mistakes or lost information",
-          "We’re losing sales",
-        ],
+        ask(
+          "What is the main problem you want this to solve?",
+          "Think of what goes wrong or takes too much effort today. The first version should fix the thing that matters most.",
+          [
+            ["Too much work is done by hand", "People spend hours on tasks a computer could do."],
+            ["Customers can’t find or reach us", "People who want your help don’t get to you."],
+            ["Mistakes or lost information", "Details are written down wrong or go missing."],
+            ["We’re losing sales", "People give up or go somewhere else."],
+          ],
+        ),
       ),
       must(
         "goals.result",
         "The wanted result",
-        "If it works well, what will be different?",
-        "It gives everyone the same picture of success.",
-        [
-          "More sales or bookings",
-          "Less time on routine work",
-          "Happier customers",
-          "Fewer mistakes",
-        ],
+        ask(
+          "If it works well, what will be different?",
+          "Imagine it has been running for six months. It gives everyone the same picture of success.",
+          [
+            ["More sales or bookings", "More people buy from you or reserve a place."],
+            ["Less time on routine work", "Your team has more time for other things."],
+            ["Happier customers", "People find it easier to deal with you."],
+            ["Fewer mistakes", "Less has to be corrected or done again."],
+          ],
+        ),
       ),
       useful("goals.measure", "How success is measured"),
     ],
@@ -172,53 +223,91 @@ export const categories: Category[] = [
       must(
         "functionality.actions",
         "The main actions",
-        "What must people be able to do with it?",
-        "These become the main features of your product.",
-        [
-          "Create an account and sign in",
-          "Browse or search",
-          "Order, book or pay",
-          "Send a message or request",
-          "Follow the progress of something",
-        ],
+        ask(
+          "What must people be able to do with it?",
+          "List the things people should be able to do, such as search, order or send a message. These become the main features of your product.",
+          [
+            ["Create an account and sign in", "People get their own private area."],
+            ["Browse or search", "People look through what you offer."],
+            ["Order, book or pay", "People complete a purchase or reservation."],
+            ["Send a message or request", "People contact you or ask for something."],
+            [
+              "Follow the progress of something",
+              "People can see how far along an order or request is.",
+            ],
+          ],
+        ),
       ),
       must(
         "functionality.journey",
         "The most important action, step by step",
-        "Think of the most important thing people will do. What happens from start to finish?",
-        "Walking through it shows the steps that are easy to miss.",
-        [
-          "They choose, pay and get a confirmation",
-          "They send a request and we reply",
-          "They book a time and get a reminder",
-        ],
+        ask(
+          "Think of the most important thing people will do. What happens from start to finish?",
+          "Describe each step in order, from opening it to being done. Walking through it shows the steps that are easy to miss.",
+          [
+            ["They choose, pay and get a confirmation", "Everything is finished in one visit."],
+            [
+              "They send a request and we reply",
+              "Someone on your side answers before it goes further.",
+            ],
+            [
+              "They book a time and get a reminder",
+              "They pick a free moment and hear from you before it.",
+            ],
+          ],
+        ),
       ),
       must(
         "functionality.day_one",
         "Needed on day one",
-        "What must the first version have on day one?",
-        "It keeps the first version small enough to finish.",
-        [
-          "Only the most important action",
-          "Everything we have talked about",
-          "Whatever is quickest to launch",
-        ],
+        ask(
+          "What must the first version have on day one?",
+          "Not everything has to be ready at once. Knowing what can’t be missing keeps the first version small enough to finish.",
+          [
+            ["Only the most important action", "One thing works well, and the rest follows later."],
+            ["Everything we have talked about", "You don’t want to launch until it is all there."],
+            [
+              "Whatever is quickest to launch",
+              "An early start matters more than a full set of features.",
+            ],
+          ],
+          false,
+        ),
       ),
-      useful("functionality.problems", "What happens when things go wrong", {
-        text: "What could go wrong along the way, and what should happen then?",
-        why: "Planning for problems now avoids surprises later.",
-        suggestions: [
-          "A payment fails",
-          "Someone cancels or changes their mind",
-          "Something is sold out or fully booked",
-          "Someone enters the wrong details",
-        ],
-      }),
-      useful("functionality.later", "What can wait", {
-        text: "What can wait until later, or be left out?",
-        why: "Agreeing what to leave out is as useful as agreeing what to build.",
-        suggestions: ["A mobile app", "Reports", "More languages", "Nothing can wait"],
-      }),
+      useful(
+        "functionality.problems",
+        "What happens when things go wrong",
+        ask(
+          "What could go wrong along the way, and what should happen then?",
+          "Think of moments when things don’t go as planned. Planning for them now avoids surprises later.",
+          [
+            ["A payment fails", "The money doesn’t arrive, so the person has to try again."],
+            [
+              "Someone cancels or changes their mind",
+              "A booking or order has to be undone or moved.",
+            ],
+            [
+              "Something is sold out or fully booked",
+              "People want something that isn’t available.",
+            ],
+            ["Someone enters the wrong details", "A mistake has to be spotted and corrected."],
+          ],
+        ),
+      ),
+      useful(
+        "functionality.later",
+        "What can wait",
+        ask(
+          "What can wait until later, or be left out?",
+          "These are things you’d like but could live without at first. Agreeing what to leave out is as useful as agreeing what to build.",
+          [
+            ["A mobile app", "People use a website first, and an app comes later."],
+            ["Reports", "You can manage without charts and totals at first."],
+            ["More languages", "One language is enough to begin with."],
+            ["Nothing can wait", "Everything you described is needed from the start."],
+          ],
+        ),
+      ),
     ],
   },
   {
@@ -232,26 +321,34 @@ export const categories: Category[] = [
       must(
         "experience.start",
         "How people arrive and get started",
-        "How will people find it and get started?",
-        "The first minute decides whether people stay.",
-        [
-          "From a search or social media",
-          "From a link we send them",
-          "From our existing website",
-          "We’ll show them in person",
-        ],
+        ask(
+          "How will people find it and get started?",
+          "Tell us where people come from and what they see first. The first minute decides whether people stay.",
+          [
+            ["From a search or social media", "They come across it online and don’t know you yet."],
+            ["From a link we send them", "You invite them by email or message."],
+            ["From our existing website", "They already visit your site and continue from there."],
+            ["We’ll show them in person", "You or your staff help them the first time."],
+          ],
+        ),
       ),
       must(
         "experience.accounts",
         "Accounts or no accounts",
-        "Should people need an account to use it?",
-        "Accounts protect private details, but add a step for new people.",
-        [
-          "Yes, for everything",
-          "Only to buy, book or save something",
-          "No, anyone can use it",
-          "Only our staff need accounts",
-        ],
+        ask(
+          "Should people need an account to use it?",
+          "An account means signing up and signing in. It protects private details, but adds a step for new people.",
+          [
+            ["Yes, for everything", "Nobody can use it without signing in."],
+            [
+              "Only to buy, book or save something",
+              "Anyone can look around, and signs in when it matters.",
+            ],
+            ["No, anyone can use it", "People never have to sign up."],
+            ["Only our staff need accounts", "Visitors use it freely, and your team signs in."],
+          ],
+          false,
+        ),
       ),
       useful("experience.devices", "Devices"),
       useful("experience.accessibility", "Accessibility needs"),
@@ -268,31 +365,48 @@ export const categories: Category[] = [
       must(
         "design.brand",
         "Existing brand",
-        "Do you already have a logo, colors or other branding?",
-        "It tells us whether to follow a style or create one.",
-        [
-          "Yes, all of it",
-          "Only a logo",
-          "Yes, but we want to change it",
-          "No, we need something new",
-        ],
+        ask(
+          "Do you already have a logo, colors or other branding?",
+          "Branding is what makes people recognize you, such as a logo, colors or lettering. It tells us whether to follow a style or create one.",
+          [
+            ["Yes, all of it", "You have a logo, colors and a style to follow."],
+            ["Only a logo", "The rest of the style still has to be chosen."],
+            [
+              "Yes, but we want to change it",
+              "You have branding, and this is a chance to renew it.",
+            ],
+            ["No, we need something new", "You are starting without a logo or style."],
+          ],
+          false,
+        ),
       ),
       must(
         "design.tone",
         "Look and tone",
-        "How should it look and feel?",
-        "A few words here guide every screen.",
-        ["Simple and calm", "Bold and energetic", "Friendly and warm", "Serious and professional"],
+        ask(
+          "How should it look and feel?",
+          "Think of the impression people should get when they open it. A few words here guide every screen.",
+          [
+            ["Simple and calm", "Plenty of space and few distractions."],
+            ["Bold and energetic", "Strong colors that stand out."],
+            ["Friendly and warm", "Relaxed and welcoming, like talking to a person."],
+            ["Serious and professional", "Formal, so people feel they are in good hands."],
+          ],
+        ),
       ),
-      useful("design.examples", "Examples liked or disliked", {
-        text: "Is there a website or app whose look you like, or one you don’t?",
-        why: "An example often says more than a description.",
-        suggestions: [
-          "I like one, and I’ll name it",
-          "I dislike one, and I’ll name it",
-          "No example comes to mind",
-        ],
-      }),
+      useful(
+        "design.examples",
+        "Examples liked or disliked",
+        ask(
+          "Is there a website or app whose look you like, or one you don’t?",
+          "It can be from any kind of business. An example often says more than a description.",
+          [
+            ["I like one, and I’ll name it", "Write its name below, and what you like about it."],
+            ["I dislike one, and I’ll name it", "Write its name below, and what bothers you."],
+            ["No example comes to mind", "That’s fine, and we’ll go by your other answers."],
+          ],
+        ),
+      ),
     ],
   },
   {
@@ -306,15 +420,17 @@ export const categories: Category[] = [
       must(
         "content.what",
         "What it shows or stores",
-        "What information will it show or keep?",
-        "It tells us what has to be stored, and what someone has to write or supply.",
-        [
-          "Products and prices",
-          "Customer details",
-          "Orders or bookings",
-          "Articles, photos or videos",
-          "Documents",
-        ],
+        ask(
+          "What information will it show or keep?",
+          "Think of what people will read or look at, and what has to be remembered. It tells us what has to be stored, and what someone has to write or supply.",
+          [
+            ["Products and prices", "A list of what you offer and what it costs."],
+            ["Customer details", "Names, contact details and history."],
+            ["Orders or bookings", "What people asked for, and when."],
+            ["Articles, photos or videos", "Things to read or watch."],
+            ["Documents", "Files that people upload or download."],
+          ],
+        ),
       ),
       useful("content.source", "Who supplies it"),
       useful("content.languages", "Languages"),
@@ -331,14 +447,16 @@ export const categories: Category[] = [
       must(
         "operations.steps",
         "What staff do",
-        "When a new order, booking or request comes in, what do you or your team do?",
-        "The product has to fit the way you really work.",
-        [
-          "Someone checks and approves it",
-          "It goes to a certain person",
-          "We prepare and deliver it",
-          "Nothing, it should be automatic",
-        ],
+        ask(
+          "When a new order, booking or request comes in, what do you or your team do?",
+          "Describe what happens on your side after someone uses it. The product has to fit the way you really work.",
+          [
+            ["Someone checks and approves it", "A person looks at it before anything happens."],
+            ["It goes to a certain person", "The right team member picks it up."],
+            ["We prepare and deliver it", "Your team makes, packs or carries out what was asked."],
+            ["Nothing, it should be automatic", "It is handled without anyone on your team."],
+          ],
+        ),
       ),
       useful("operations.approvals", "Approvals"),
       useful("operations.messages", "Messages sent"),
@@ -355,21 +473,32 @@ export const categories: Category[] = [
       must(
         "payments.taken",
         "Whether money is taken",
-        "Will people pay through it?",
-        "Payments add rules and costs, so it helps to know early.",
-        [
-          "Yes, one payment at a time",
-          "Yes, a regular subscription",
-          "No, they pay another way",
-          "No money is involved",
-        ],
+        ask(
+          "Will people pay through it?",
+          "This is about money moving through the product itself, not about what it costs to build. Payments add rules and costs, so it helps to know early.",
+          [
+            ["Yes, one payment at a time", "People pay for each purchase or booking."],
+            ["Yes, a regular subscription", "People pay the same amount every month or year."],
+            ["No, they pay another way", "You take payment in person, by transfer or by invoice."],
+            ["No money is involved", "Using it is free and nothing is sold."],
+          ],
+          false,
+        ),
       ),
       must(
         "payments.services",
         "Tools it must connect to",
-        "Which other tools does it need to work with?",
-        "Each connection has to be planned and tested.",
-        ["Email or text messages", "A calendar", "Accounting software", "Maps or delivery", "None"],
+        ask(
+          "Which other tools does it need to work with?",
+          "These are programs you already use that should share information with it. Each connection has to be planned and tested.",
+          [
+            ["Email or text messages", "It sends messages to people by itself."],
+            ["A calendar", "Bookings appear in the calendar you already use."],
+            ["Accounting software", "Sales and invoices go into your bookkeeping."],
+            ["Maps or delivery", "It shows places or arranges deliveries."],
+            ["None", "It works on its own."],
+          ],
+        ),
       ),
       useful("payments.refunds", "Refunds"),
       useful("payments.provider", "Provider already used"),
@@ -386,16 +515,30 @@ export const categories: Category[] = [
       must(
         "administration.who",
         "Who manages it",
-        "Who will look after it once it’s running?",
-        "It decides how simple the management screens must be.",
-        ["Me", "Someone on my team", "Several people with different jobs", "An outside company"],
+        ask(
+          "Who will look after it once it’s running?",
+          "Someone has to keep information up to date and help when there’s a problem. It decides how simple the management screens must be.",
+          [
+            ["Me", "You will manage it yourself."],
+            ["Someone on my team", "One person on your side takes care of it."],
+            ["Several people with different jobs", "Each person manages their own part."],
+            ["An outside company", "You pay someone else to manage it."],
+          ],
+        ),
       ),
       must(
         "administration.changes",
         "What they must change",
-        "What should they be able to change without a developer?",
-        "Anything not on this list may need a developer later.",
-        ["Text and pictures", "Products and prices", "Orders or bookings", "People’s accounts"],
+        ask(
+          "What should they be able to change without a developer?",
+          "A developer is the person who builds it. Anything you can’t change yourself may need one later.",
+          [
+            ["Text and pictures", "The words and images people see."],
+            ["Products and prices", "What you offer and what it costs."],
+            ["Orders or bookings", "Moving, correcting or canceling them."],
+            ["People’s accounts", "Adding, helping or removing people who use it."],
+          ],
+        ),
       ),
       useful("administration.reports", "Reports"),
     ],
@@ -411,27 +554,31 @@ export const categories: Category[] = [
       must(
         "security.private",
         "Private information held",
-        "Will it hold any private information?",
-        "Private information needs extra protection.",
-        [
-          "Names and contact details",
-          "Payment details",
-          "Health or identity details",
-          "Private business information",
-          "Nothing private",
-        ],
+        ask(
+          "Will it hold any private information?",
+          "This means anything people would not want strangers to see. Private information needs extra protection.",
+          [
+            ["Names and contact details", "Such as phone numbers, emails and addresses."],
+            ["Payment details", "Information about cards or bank accounts."],
+            ["Health or identity details", "Such as medical notes or identity documents."],
+            ["Private business information", "Such as contracts, costs or plans."],
+            ["Nothing private", "Everything in it could be seen by anyone."],
+          ],
+        ),
       ),
       must(
         "security.access",
         "Who may see it",
-        "Who may see that private information?",
-        "It sets the access rules we have to build.",
-        [
-          "Only the person it belongs to",
-          "That person and our staff",
-          "Only certain staff",
-          "Outside partners too",
-        ],
+        ask(
+          "Who may see that private information?",
+          "Tell us who really needs it to do their part. It sets the access rules we have to build.",
+          [
+            ["Only the person it belongs to", "Not even your staff can see it."],
+            ["That person and our staff", "Everyone on your team can see it when helping."],
+            ["Only certain staff", "You choose which team members can see it."],
+            ["Outside partners too", "Another business you work with needs it as well."],
+          ],
+        ),
       ),
       useful("security.rules", "Laws or rules"),
     ],
@@ -447,21 +594,32 @@ export const categories: Category[] = [
       must(
         "budget.date",
         "Target date",
-        "When do you need the first version?",
-        "The date affects how much can go into it.",
-        ["As soon as possible", "Within 3 months", "Within 6 months", "There’s no fixed date"],
+        ask(
+          "When do you need the first version?",
+          "Tell us if there is an event or deadline behind the date. The date affects how much can go into it.",
+          [
+            ["As soon as possible", "Speed matters more than having everything."],
+            ["Within 3 months", "There is time for a small first version."],
+            ["Within 6 months", "There is time for a fuller first version."],
+            ["There’s no fixed date", "It should be right rather than quick."],
+          ],
+          false,
+        ),
       ),
       must(
         "budget.range",
         "Budget",
-        "Do you have a budget in mind?",
-        "It helps us suggest a first version you can afford.",
-        [
-          "Yes, and I’ll write it below",
-          "I have a rough idea",
-          "I need an estimate first",
-          "I’d rather not say yet",
-        ],
+        ask(
+          "Do you have a budget in mind?",
+          "A rough amount is enough, and you don’t have to share it. It helps us suggest a first version you can afford.",
+          [
+            ["Yes, and I’ll write it below", "You know the amount or the most you can spend."],
+            ["I have a rough idea", "You know roughly what you can spend, but not exactly."],
+            ["I need an estimate first", "You want to know the likely cost before deciding."],
+            ["I’d rather not say yet", "We’ll leave it open for now."],
+          ],
+          false,
+        ),
       ),
       useful("budget.technology", "Fixed technology"),
       useful("budget.support", "Support after launch"),

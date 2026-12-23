@@ -17,6 +17,8 @@ export const ITEM_STATES = [
   "unsure",
   "not_applicable",
   "skipped",
+  /** Still not clear, and we have stopped asking. */
+  "unresolved",
 ] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
@@ -32,7 +34,7 @@ export type Interview = {
 
 export type Target = { category: string; item: string; clarification: boolean };
 
-const NEEDS_MORE: ItemState[] = ["partly", "unclear", "conflict"];
+export const NEEDS_MORE: ItemState[] = ["partly", "unclear", "conflict"];
 const stateOf = (interview: Interview, item: Item) => interview.items[item.key] ?? "open";
 const isRelevant = ({ skippedCategories, notApplicable }: Interview, { key }: Category) =>
   !skippedCategories.includes(key) && !notApplicable.includes(key);
@@ -116,7 +118,9 @@ export function categoryState(
   const required = category.items.filter((item) => item.must).map((i) => stateOf(interview, i));
   if (required.every((state) => state === "not_applicable")) return "NOT_APPLICABLE";
   const all = category.items.map((item) => stateOf(interview, item));
-  if (all.some((state) => state === "unsure" || NEEDS_MORE.includes(state)))
+  if (
+    all.some((state) => state === "unsure" || state === "unresolved" || NEEDS_MORE.includes(state))
+  )
     return "NEEDS_CLARIFICATION";
   if (required.every((state) => state === "covered" || state === "not_applicable"))
     return "SUFFICIENT";
@@ -132,7 +136,7 @@ export function openPoints(interview: Interview) {
     for (const item of category.items) {
       const state = stateOf(interview, item);
       if (state === "unsure") points.unsure.push(item.key);
-      else if (NEEDS_MORE.includes(state)) points.unclear.push(item.key);
+      else if (state === "unresolved" || NEEDS_MORE.includes(state)) points.unclear.push(item.key);
       else if (item.must && (state === "open" || state === "skipped"))
         points.notDiscussed.push(item.key);
     }
@@ -148,6 +152,20 @@ export type ResponseKind = "answered" | "unsure" | "not_applicable" | "skipped";
  */
 export const stateFromResponses = (kinds: ResponseKind[]): ItemState =>
   kinds.findLast((kind) => kind !== "skipped") ?? (kinds.length > 0 ? "skipped" : "open");
+
+/**
+ * An item right after a response, before AI has judged it. Skipping a follow-up keeps
+ * what was said earlier, but we do not ask a third time.
+ */
+export function stateAfter(kind: ResponseKind, before: ItemState = "open"): ItemState {
+  if (kind !== "skipped") return kind;
+  if (before === "open") return "skipped";
+  return NEEDS_MORE.includes(before) ? "unresolved" : before;
+}
+
+/** Repeating a prepared question is only fair when the client never answered it. */
+export const mayUsePrepared = (interview: Interview, target: Target) =>
+  !target.clarification || (interview.items[target.item] ?? "open") === "open";
 
 /** The interview as it would be if the client came back for more: skipped things are open again. */
 export const reopened = (interview: Interview): Interview => ({

@@ -22,12 +22,20 @@ export type AiRequest<T extends z.ZodType> = {
   input: string;
   /** Must be an object with no optional fields. Use nullable instead. */
   schema: T;
+  /** The client response the call is about, for the log. */
+  response?: string;
+  /** Fewer attempts or less time than usual, when a caller has its own limits. */
+  maxAttempts?: number;
+  deadlineMs?: number;
 };
 
 export type AiFailure = "off" | "too_long" | "budget" | Exclude<Outcome, "ok">;
-export type AiResult<T> = { ok: true; data: T } | { ok: false; reason: AiFailure };
+/** `call` is the log entry of the reply, and `attempts` how many requests it took. */
+export type AiResult<T> = { attempts: number } & (
+  { ok: true; data: T; call: string } | { ok: false; reason: AiFailure }
+);
 
-type Attempt<T> = { usage: Usage | null; retry: boolean } & (
+type Attempt<T> = { usage: Usage | null; retry: boolean; error?: string } & (
   { outcome: "ok"; data: T } | { outcome: Exclude<Outcome, "ok"> }
 );
 
@@ -45,21 +53,26 @@ export async function askAi<T extends z.ZodType>(
   const model = AI.models[request.model ?? "luna"];
   const ledger = deps.ledger ?? database;
   const started = performance.now();
-  const timeLeft = () => AI.deadlineMs - (performance.now() - started);
+  const deadline = Math.min(request.deadlineMs ?? AI.deadlineMs, AI.deadlineMs);
+  const timeLeft = () => deadline - (performance.now() - started);
+  let attempts = 0;
+  const fail = (reason: AiFailure) => ({ ok: false, reason, attempts }) as const;
 
   try {
     const client = deps.client ?? createClient();
-    if (!client) return { ok: false, reason: "off" };
+    if (!client) return fail("off");
 
     const format = zodTextFormat(request.schema, purpose);
     // A token is at least one byte, so bytes are a safe upper limit for tokens.
     const inputBytes = Buffer.byteLength(
       request.instructions + request.input + JSON.stringify(format),
     );
-    if (inputBytes > AI.maxInputBytes) return { ok: false, reason: "too_long" };
+    if (inputBytes > AI.maxInputBytes) return fail("too_long");
+    // The caller has no time left for an answer.
+    if (deadline < AI.minAttemptMs && request.deadlineMs !== undefined) return fail("timeout");
 
     let reason: AiFailure = "failed";
-    for (let attempt = 1; attempt <= AI.maxAttempts; attempt++) {
+    for (let attempt = 1; attempt <= (request.maxAttempts ?? AI.maxAttempts); attempt++) {
       if (attempt > 1) {
         await new Promise((resolve) => setTimeout(resolve, AI.retryDelayMs));
         if (timeLeft() < AI.minAttemptMs) break;
@@ -71,27 +84,44 @@ export async function askAi<T extends z.ZodType>(
         promptVersion,
         tokens: inputBytes + AI.maxOutputTokens,
         budget: AI.projectTokenBudget,
+        response: request.response,
       });
-      if (!id) return { ok: false, reason: attempt === 1 ? "budget" : reason };
+      if (!id) return fail(attempt === 1 ? "budget" : reason);
+      attempts = attempt;
 
       const sent = performance.now();
       const result = await send(client, request, model, format, Math.min(AI.attemptMs, timeLeft()));
       const latency = performance.now() - sent;
       try {
-        await ledger.settle(id, result.outcome, latency, result.usage);
+        await ledger.settle(id, {
+          outcome: result.outcome,
+          latencyMs: latency,
+          usage: result.usage,
+          error: result.error,
+          costUsd: costOf(model, result.usage),
+        });
       } catch (error) {
         // The reservation still counts, so the budget stays safe.
         log.error("ai.settle", { error, purpose });
       }
-      if (result.outcome === "ok") return { ok: true, data: result.data };
+      if (result.outcome === "ok") return { ok: true, data: result.data, call: id, attempts };
       reason = result.outcome;
       if (!result.retry) break;
     }
-    return { ok: false, reason };
+    return fail(reason);
   } catch (error) {
     log.error("ai.ask", { error, purpose });
-    return { ok: false, reason: "failed" };
+    return fail("failed");
   }
+}
+
+function costOf(model: string, usage: Usage | null) {
+  const price = AI.prices[model];
+  if (!price || !usage) return undefined;
+  const fresh = usage.input - usage.cached;
+  return (
+    (fresh * price.input + usage.cached * price.cached + usage.output * price.output) / 1_000_000
+  );
 }
 
 function createClient() {
@@ -172,11 +202,12 @@ function failure(error: unknown, purpose: string): Attempt<never> {
     const temporary = status === 408 || status === 409 || status === 429 || status >= 500;
     return {
       outcome: "rejected",
+      error: `${status} ${code ?? ""}`.trim(),
       // OpenAI turned the request away, except that a server error may come after some work.
       usage: status < 500 ? NOTHING_USED : null,
       retry: temporary && code !== "insufficient_quota",
     };
   }
   log.error("ai.call", { purpose, outcome: "failed", name: (error as Error)?.name });
-  return { outcome: "failed", usage: null, retry: true };
+  return { outcome: "failed", usage: null, retry: true, error: (error as Error)?.name };
 }

@@ -1,0 +1,128 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
+
+// OpenAI is replaced by fake-openai.mjs, which answers projects with [ai] in the idea.
+test.beforeEach(async ({ page }) => {
+  await asNewVisitor(page);
+  await finishSetup(page, newEmail(), "Online booking for my clinic [ai]");
+  await page.getByRole("button", { name: "Start discovery" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What does your business or project do?" }),
+  ).toBeVisible();
+});
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const about = (page: Page, item: string) =>
+  page.getByRole("heading", { name: `AI question about ${item}?`, level: 1 });
+async function answer(page: Page, text: string) {
+  await page.getByRole("textbox", { name: "Something else, or more detail" }).fill(text);
+  await button(page, "Save and continue").click();
+}
+async function findings(project: string) {
+  const { data } = await database()
+    .from("findings")
+    .select("item, classification, statement, outdated, finding_evidence(kind, quote)")
+    .eq("project_id", project)
+    .order("created_at");
+  return data!;
+}
+
+test("AI asks the next question, explained, and keeps its reading provisional", async ({
+  page,
+}) => {
+  const { project } = await openedProject(page);
+  await answer(page, "We run a clinic");
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(page.getByText("This is what it means. This is why it helps.")).toBeVisible();
+  await expect(page.getByText("Second option explained.")).toBeVisible();
+
+  // One choice at a time, and it can be taken back.
+  await page.getByRole("radio", { name: "First option" }).check();
+  await page.getByRole("radio", { name: "Second option" }).check();
+  await expect(page.locator("[name=chosen]:checked")).toHaveCount(1);
+  await button(page, "Clear my choice").click();
+  await expect(page.locator("[name=chosen]:checked")).toHaveCount(0);
+  await expect(button(page, "Clear my choice")).toBeHidden();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.getByRole("radio", { name: "Second option" }).check();
+  await button(page, "Save and continue").click();
+  await expect(about(page, "audience.who")).toBeVisible();
+  // The quote that nobody wrote is gone.
+  expect(await findings(project)).toMatchObject([
+    {
+      classification: "INFERRED",
+      finding_evidence: [{ kind: "written", quote: "We run a clinic" }],
+    },
+    {
+      classification: "INFERRED",
+      finding_evidence: [{ kind: "chosen", quote: "Second option" }],
+    },
+  ]);
+  const { data: calls } = await database()
+    .from("ai_calls")
+    .select("model, purpose, prompt_version, input_tokens, cached_tokens, cost_usd, response_id")
+    .eq("project_id", project);
+  expect(calls).toHaveLength(4);
+  for (const call of calls!) {
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 1 });
+    expect(Number(call.cost_usd)).toBeGreaterThan(0);
+    expect(call.response_id).not.toBeNull();
+  }
+});
+
+test("a vague answer gets a follow-up, but never more than two in a row", async ({ page }) => {
+  await answer(page, "Something vague");
+  await expect(about(page, "business.what")).toBeVisible();
+  // The same wording again would be a repeat, so what is missing stays unresolved.
+  await answer(page, "Still vague");
+  await expect(about(page, "business.what")).toBeHidden();
+  const { project } = await openedProject(page);
+  const { data } = await database()
+    .from("session_items")
+    .select("state")
+    .eq("project_id", project)
+    .eq("item", "business.what")
+    .single();
+  expect(data!.state).toBe("unresolved");
+});
+
+test("a topic left out is shown with the reason, and can come back", async ({ page }) => {
+  const { project } = await openedProject(page);
+  await answer(page, "It needs no design at all");
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await button(page, "Pause and leave").click();
+  await expect(page.getByRole("heading", { name: "Topics we left out" })).toBeVisible();
+  const topic = page.getByRole("listitem").filter({ hasText: "You said it needs no design." });
+  await expect(topic).toContainText("Design and branding");
+  await expect(topic.locator("mark")).toHaveText("no design");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await topic.getByRole("button", { name: "Discuss this topic" }).click();
+  await expect(page.getByText("We’ll ask you about that topic too.")).toBeVisible();
+  await expect(topic).toHaveCount(0);
+  const { data } = await database()
+    .from("category_skips")
+    .select("status")
+    .eq("project_id", project);
+  expect(data).toEqual([{ status: "reopened" }]);
+});
+
+test("a changed answer is read again, and the old reading no longer counts", async ({ page }) => {
+  const { project } = await openedProject(page);
+  await answer(page, "We run a clinic");
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await page.getByRole("link", { name: "Previous question" }).click();
+  await expect(page.getByText("Changing your answer to question 1")).toBeVisible();
+  await page.getByRole("textbox").fill("We run a hospital");
+  await button(page, "Save changes").click();
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await findings(project)).map(({ statement, outdated }) => [statement, outdated]),
+    )
+    .toEqual([
+      ["Understood: We run a clinic", true],
+      ["Understood: We run a hospital", false],
+    ]);
+});

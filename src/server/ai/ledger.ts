@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { TablesUpdate } from "@/lib/supabase/database.types";
 
 export type Usage = { input: number; cached: number; output: number };
 export type Outcome =
@@ -13,6 +14,8 @@ export type Reservation = {
   promptVersion: number;
   tokens: number;
   budget: number;
+  /** The client response the call is about. */
+  response?: string;
 };
 
 /** Holds tokens before a call. Returns null when the project's budget is spent. */
@@ -26,23 +29,38 @@ async function reserve(call: Reservation): Promise<string | null> {
     p_budget: call.budget,
   });
   if (error) throw new Error(`Could not reserve an AI call: ${error.message}`);
+  if (data && call.response) await update(data, { response_id: call.response });
   return data;
 }
 
+export type Ending = {
+  outcome: Outcome;
+  latencyMs: number;
+  usage: Usage | null;
+  /** A status and code only. Messages can repeat what the client wrote. */
+  error?: string;
+  costUsd?: number;
+};
+
 /** Records how a call ended. Without usage, the whole reservation still counts. */
-async function settle(id: string, outcome: Outcome, latencyMs: number, usage: Usage | null) {
-  const { error } = await createAdminClient()
-    .from("ai_calls")
-    .update({
-      outcome,
-      latency_ms: Math.round(latencyMs),
-      input_tokens: usage?.input,
-      cached_tokens: usage?.cached,
-      output_tokens: usage?.output,
-    })
-    .eq("id", id);
+const settle = (id: string, { outcome, latencyMs, usage, error, costUsd }: Ending) =>
+  update(id, {
+    outcome,
+    latency_ms: Math.round(latencyMs),
+    input_tokens: usage?.input,
+    cached_tokens: usage?.cached,
+    output_tokens: usage?.output,
+    error: error?.slice(0, 100),
+    cost_usd: costUsd,
+  });
+
+/** Records why the backend turned down what a call came back with. */
+const refuse = (id: string, reasons: string[]) => update(id, { refused: reasons });
+
+async function update(id: string, values: TablesUpdate<"ai_calls">) {
+  const { error } = await createAdminClient().from("ai_calls").update(values).eq("id", id);
   if (error) throw new Error(`Could not record an AI call: ${error.message}`);
 }
 
-export const ledger = { reserve, settle };
+export const ledger = { reserve, settle, refuse };
 export type Ledger = typeof ledger;

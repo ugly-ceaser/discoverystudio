@@ -44,12 +44,13 @@ function setup(...replies: (() => Response | Promise<Response>)[]) {
   const ledger = {
     reserve: vi.fn<Ledger["reserve"]>(async () => "call"),
     settle: vi.fn<Ledger["settle"]>(async () => {}),
+    refuse: vi.fn<Ledger["refuse"]>(async () => {}),
   };
   const client = new OpenAI({ apiKey: "test", fetch: fetch as typeof globalThis.fetch });
   return { client, fetch, ledger, ask: () => askAi(request, { client, ledger }) };
 }
 const outcomes = (ledger: { settle: { mock: { calls: unknown[][] } } }) =>
-  ledger.settle.mock.calls.map(([, outcome]) => outcome);
+  ledger.settle.mock.calls.map(([, ending]) => (ending as { outcome: string }).outcome);
 
 let printed: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -64,11 +65,18 @@ afterEach(() => {
 describe("askAi", () => {
   it("returns checked data and records what was used", async () => {
     const { ask, ledger, fetch } = setup(good);
-    expect(await ask()).toEqual({ ok: true, data: { facts: ["Drivers call the office"] } });
-    expect(ledger.settle).toHaveBeenCalledExactlyOnceWith("call", "ok", expect.any(Number), {
-      input: 20,
-      cached: 5,
-      output: 7,
+    expect(await ask()).toEqual({
+      ok: true,
+      data: { facts: ["Drivers call the office"] },
+      call: "call",
+      attempts: 1,
+    });
+    expect(ledger.settle).toHaveBeenCalledExactlyOnceWith("call", {
+      outcome: "ok",
+      latencyMs: expect.any(Number),
+      usage: { input: 20, cached: 5, output: 7 },
+      error: undefined,
+      costUsd: expect.closeTo((15 * 0.1 + 5 * 0.01 + 7 * 0.5) / 1_000_000, 12),
     });
     const body = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
     expect(body).toMatchObject({ model: AI.models.luna, store: false, input: SECRET_WORDS });
@@ -97,14 +105,14 @@ describe("askAi", () => {
   it("sends nothing when the budget is spent", async () => {
     const { ask, ledger, fetch } = setup(good);
     ledger.reserve.mockResolvedValue(null);
-    expect(await ask()).toEqual({ ok: false, reason: "budget" });
+    expect(await ask()).toMatchObject({ ok: false, reason: "budget" });
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("sends nothing when the budget cannot be checked", async () => {
     const { ask, ledger, fetch } = setup(good);
     ledger.reserve.mockRejectedValue(new Error("database down"));
-    expect(await ask()).toEqual({ ok: false, reason: "failed" });
+    expect(await ask()).toMatchObject({ ok: false, reason: "failed" });
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -118,14 +126,14 @@ describe("askAi", () => {
     const { ledger } = setup();
     const long = { ...request, input: "a".repeat(AI.maxInputBytes) };
     const client = new OpenAI({ apiKey: "test" });
-    expect(await askAi(long, { client, ledger })).toEqual({ ok: false, reason: "too_long" });
+    expect(await askAi(long, { client, ledger })).toMatchObject({ ok: false, reason: "too_long" });
     expect(ledger.reserve).not.toHaveBeenCalled();
   });
 
   it("is off without a key", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     const { ledger } = setup();
-    expect(await askAi(request, { ledger })).toEqual({ ok: false, reason: "off" });
+    expect(await askAi(request, { ledger })).toMatchObject({ ok: false, reason: "off" });
   });
 
   it.each([
@@ -146,7 +154,7 @@ describe("askAi", () => {
     const { ask, ledger } = setup(stalled, good);
     expect((await ask()).ok).toBe(true);
     expect(outcomes(ledger)).toEqual(["timeout", "ok"]);
-    expect(ledger.settle.mock.calls[0]![3]).toBeNull();
+    expect(ledger.settle.mock.calls[0]![1].usage).toBeNull();
   });
 
   it("stops after one retry", async () => {
@@ -155,7 +163,7 @@ describe("askAi", () => {
       () => refusedBy(503),
       good,
     );
-    expect(await ask()).toEqual({ ok: false, reason: "rejected" });
+    expect(await ask()).toMatchObject({ ok: false, reason: "rejected" });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(outcomes(ledger)).toEqual(["rejected", "rejected"]);
   });
@@ -167,7 +175,7 @@ describe("askAi", () => {
     ["a cut-off reply", () => reply(text('{"facts":'), { status: "incomplete" }), "incomplete"],
   ])("does not retry after %s", async (_, bad, reason) => {
     const { ask, fetch } = setup(bad, good);
-    expect(await ask()).toEqual({ ok: false, reason });
+    expect(await ask()).toMatchObject({ ok: false, reason });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -183,12 +191,13 @@ describe("askAi", () => {
     vi.spyOn(performance, "now")
       .mockImplementationOnce(() => real() - AI.deadlineMs + 100)
       .mockImplementation(real);
-    expect(await askAi(request, { client, ledger })).toEqual({ ok: false, reason: "timeout" });
+    expect(await askAi(request, { client, ledger })).toMatchObject({
+      ok: false,
+      reason: "timeout",
+    });
     expect(ledger.settle).toHaveBeenCalledExactlyOnceWith(
       "call",
-      "timeout",
-      expect.any(Number),
-      null,
+      expect.objectContaining({ outcome: "timeout", usage: null, costUsd: undefined }),
     );
   });
 });

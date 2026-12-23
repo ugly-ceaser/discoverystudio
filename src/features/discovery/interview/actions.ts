@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import type { z } from "zod";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUser } from "@/server/auth";
 import type { MoveResult } from "../actions";
 import { getInterview } from "./queries";
-import { respondSchema, reviseSchema, steerSchema } from "./schema";
-import { completeTurn, itemStates } from "./turn";
+import { reopenSchema, respondSchema, reviseSchema, steerSchema } from "./schema";
+import { completeTurn, itemStates, learnFromEdit } from "./turn";
 
 type User = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
@@ -76,27 +77,49 @@ export async function revise(project: string, input: unknown): Promise<MoveResul
     const interview = await getInterview(user.supabase, String(project));
     const question = interview?.questions.find(({ id }) => id === response.question);
     if (!interview || !question) return { status: "failed" };
-    const after = interview.questions.map((other) =>
+    const changed = interview.questions.map((other) =>
       other === question
         ? { ...question, response: { id: "", kind: response.kind, text: "", chosen: [] } }
         : other,
     );
-    return {
-      status: status(
-        await createAdminClient().rpc("revise_response", {
-          p_project: String(project),
-          p_user: user.id,
-          p_question: question.id,
-          p_kind: response.kind,
-          p_key: response.key,
-          p_items: { [question.item]: itemStates(after)[question.item] },
-          p_replaces: replaces ?? undefined,
-          p_text: response.text || undefined,
-          p_chosen: response.chosen,
-        }),
-      ),
-    };
+    const saved = status(
+      await createAdminClient().rpc("revise_response", {
+        p_project: String(project),
+        p_user: user.id,
+        p_question: question.id,
+        p_kind: response.kind,
+        p_key: response.key,
+        p_items: { [question.item]: itemStates(changed)[question.item] },
+        p_replaces: replaces ?? undefined,
+        p_text: response.text || undefined,
+        p_chosen: response.chosen,
+      }),
+    );
+    // The client does not have to wait while the new answer is read.
+    if (saved === "ok")
+      after(async () => {
+        try {
+          const fresh = await getInterview(createAdminClient(), String(project));
+          if (fresh) await learnFromEdit(String(project), user.id, fresh, question.id);
+        } catch (error) {
+          log.error("interview.learn", { error });
+        }
+      });
+    return { status: saved };
   });
+}
+
+/** Brings back a topic that was left out. It is asked about in its turn. */
+export async function reopenTopic(project: string, input: unknown): Promise<MoveResult> {
+  return run("reopen", reopenSchema, input, async (user, { category }) => ({
+    status: status(
+      await createAdminClient().rpc("reopen_category", {
+        p_project: String(project),
+        p_user: user.id,
+        p_category: category,
+      }),
+    ),
+  }));
 }
 
 export async function steer(project: string, input: unknown): Promise<MoveResult> {

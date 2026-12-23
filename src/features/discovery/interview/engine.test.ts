@@ -7,6 +7,8 @@ import {
   openPoints,
   preparedQuestion,
   reopened,
+  mayUsePrepared,
+  stateAfter,
   stateFromResponses,
   targets,
   type Interview,
@@ -55,10 +57,14 @@ describe("the checklist", () => {
     for (const item of items) {
       if (item.must) expect(item.question, item.key).toBeDefined();
       if (!item.question) continue;
-      const { text, why, suggestions } = item.question;
+      const { text, why, suggestions, details } = item.question;
       expect(text.length).toBeLessThanOrEqual(200);
       expect(text.match(/\?/g), item.key).toHaveLength(1);
-      expect(why.length).toBeLessThanOrEqual(200);
+      expect(why.length).toBeLessThanOrEqual(300);
+      // What the question means, then why we ask.
+      expect(why.match(/[.!?](\s|$)/g)!.length, item.key).toBeGreaterThanOrEqual(2);
+      expect(details).toHaveLength(suggestions.length);
+      for (const detail of details) expect(detail, item.key).toMatch(/^.{10,120}\.$/);
       expect(suggestions.length).toBeGreaterThanOrEqual(3);
       expect(suggestions.length).toBeLessThanOrEqual(5);
       expect(new Set(suggestions).size).toBe(suggestions.length);
@@ -91,6 +97,10 @@ describe("limits", () => {
         if (random() < 0.05) interview.skippedCategories = []; // They came back for more.
 
         const mine = interview.asked.filter(({ category }) => category === next!.category);
+        const last = interview.asked.at(-1)!.item;
+        const run =
+          interview.asked.length - 1 - interview.asked.findLastIndex((q) => q.item !== last);
+        rule(run <= 3, "more than two follow-ups in a row");
         const repeats = mine.length - new Set(mine.map(({ item }) => item)).size;
         rule(mine.length <= categoryLimit(LIMITS, next.category), "category limit");
         rule(repeats <= LIMITS.clarifications, "clarification limit");
@@ -144,7 +154,7 @@ describe("choosing a question", () => {
     expect(asked.map(({ item }) => item)).not.toContain("audience.who");
   });
 
-  it.each(["unsure", "not_applicable", "skipped", "answered"] as const)(
+  it.each(["unsure", "not_applicable", "skipped", "answered", "unresolved"] as const)(
     "does not ask again after %s",
     (state) => {
       const { asked } = play(fresh(), () => state);
@@ -214,6 +224,19 @@ it("lists what is still open, without the things that do not apply", () => {
 });
 
 describe("responses before AI has judged them", () => {
+  it("does not ask a third time when a follow-up is skipped", () => {
+    expect(stateAfter("skipped")).toBe("skipped");
+    expect(stateAfter("skipped", "partly")).toBe("unresolved");
+    expect(stateAfter("skipped", "covered")).toBe("covered");
+    expect(stateAfter("unsure", "partly")).toBe("unsure");
+    expect(stateAfter("not_applicable", "partly")).toBe("not_applicable");
+  });
+  it("repeats a prepared question only when the client never answered it", () => {
+    const target = { category: "business", item: "business.what", clarification: true };
+    expect(mayUsePrepared(fresh({ items: { "business.what": "partly" } }), target)).toBe(false);
+    expect(mayUsePrepared(fresh({ items: { "business.what": "open" } }), target)).toBe(true);
+    expect(mayUsePrepared(fresh(), { ...target, clarification: false })).toBe(true);
+  });
   it("keeps the newest one, but a later skip does not undo an answer", () => {
     expect(stateFromResponses([])).toBe("open");
     expect(stateFromResponses(["skipped"])).toBe("skipped");

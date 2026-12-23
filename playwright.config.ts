@@ -16,9 +16,18 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "mobile", use: { ...devices["Pixel 7"], channel: "chrome" } },
   ],
-  webServer: {
-    command: `npm run start -- --port ${port}`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: `node tests/e2e/fake-openai.mjs ${port + 1}`,
+      url: `http://127.0.0.1:${port + 1}`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `npm run start -- --port ${port}`,
+      url: `http://localhost:${port}`,
+      reuseExistingServer: false,
+      // These win over .env.local, so tests never reach the real OpenAI.
+      env: { OPENAI_API_KEY: "test", OPENAI_BASE_URL: `http://127.0.0.1:${port + 1}/v1` },
+    },
+  ],
 });

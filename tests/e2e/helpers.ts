@@ -58,8 +58,8 @@ export async function requestSignIn(page: Page, email: string) {
 }
 
 /** Goes through setup and stops before discovery. */
-export async function finishSetup(page: Page, email: string) {
-  await openProject(page, email);
+export async function finishSetup(page: Page, email: string, idea?: string) {
+  await openProject(page, email, idea);
   const next = page.getByRole("button", { name: "Save and continue" });
   await page.getByLabel("Project name").fill("Clinic booking");
   await next.click();

@@ -57,10 +57,12 @@ test("a client answers with suggestions, words or both, to the end", async ({ pa
   for (const [index, question] of questions.entries()) {
     await expect(heading(page, question.text)).toBeVisible();
     if (index > 0) await expect(heading(page, question.text)).toBeFocused();
-    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect(page.locator("[name=chosen]:checked")).toHaveCount(0);
+    await expect(page.getByText(question.details[0]!)).toBeVisible();
     if (index % 3 !== 1) {
       await page.getByLabel(question.suggestions[0]!, { exact: true }).check();
-      await page.getByLabel(question.suggestions[1]!, { exact: true }).check();
+      if (question.multiple)
+        await page.getByLabel(question.suggestions[1]!, { exact: true }).check();
     }
     if (index % 3 !== 0) await box(page).fill(`Words <b>${index}</b>`);
     await next(page);
@@ -178,8 +180,15 @@ test("a turn cut off halfway carries on when the page opens again", async ({ pag
     p_text: "Saved before the crash",
   });
   expect(data).toBe("ok");
+  // For now, another request could still be working on it.
   await page.goto(`/projects/${project}/discovery`);
-  await expect(heading(page, questions[1]!.text)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reading your answer" })).toBeVisible();
+  // Once it is clear that it stopped, this page takes over by itself.
+  await database()
+    .from("discovery_sessions")
+    .update({ turn_started_at: new Date(Date.now() - 60_000).toISOString() })
+    .eq("project_id", project);
+  await expect(heading(page, questions[1]!.text)).toBeVisible({ timeout: 10_000 });
   await page.goto(`/projects/${project}`);
   await expect(page.getByText("Saved before the crash")).toBeVisible();
 });

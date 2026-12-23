@@ -35,7 +35,10 @@ export function ResponseForm({
   back,
 }: {
   project: string;
-  question: Pick<InterviewQuestion, "id" | "text" | "why" | "suggestions" | "response">;
+  question: Pick<
+    InterviewQuestion,
+    "id" | "text" | "why" | "suggestions" | "details" | "multiple" | "response"
+  >;
   version?: number;
   back?: string;
 }) {
@@ -57,6 +60,18 @@ export function ResponseForm({
     const data = new FormData(form.current!);
     return { text: String(data.get("text") ?? ""), chosen: data.getAll("chosen").map(String) };
   };
+
+  function keepDraft() {
+    key.current = null;
+    if (!editing) saveDraft(question.id, JSON.stringify(read()));
+  }
+
+  function clearChoice() {
+    const fields = form.current!.querySelectorAll<HTMLInputElement>("[name=chosen]");
+    for (const field of fields) field.checked = false;
+    fields[0]?.focus();
+    keepDraft();
+  }
 
   // The next question replaces this one in place, so tell screen readers.
   useEffect(() => {
@@ -139,10 +154,7 @@ export function ResponseForm({
           event.preventDefault();
           reply("answered");
         }}
-        onChange={() => {
-          key.current = null;
-          if (!editing) saveDraft(question.id, JSON.stringify(read()));
-        }}
+        onChange={keepDraft}
       >
         <h1
           ref={heading}
@@ -153,32 +165,63 @@ export function ResponseForm({
           {question.text}
         </h1>
         {question.why ? (
-          <p id="question-why" className="text-muted mt-3 text-lg">
-            <span className="font-semibold">Why we ask:</span> {question.why}
+          <p id="question-why" className="text-muted mt-3 max-w-prose text-lg">
+            {question.why}
           </p>
         ) : null}
 
         <div key={question.id}>
           {question.suggestions.length > 0 ? (
-            <fieldset className="mt-7" aria-describedby={question.why ? "question-why" : undefined}>
-              <legend className="mb-2 font-semibold">Choose any that fit</legend>
+            <fieldset
+              className="group mt-7"
+              aria-describedby={question.why ? "question-why" : undefined}
+            >
+              <legend className="mb-2 font-semibold">
+                {question.multiple ? "Choose any that fit" : "Choose the closest one"}
+              </legend>
               <div className="grid gap-2">
-                {question.suggestions.map((suggestion) => (
+                {question.suggestions.map((suggestion, index) => (
                   <label
                     key={suggestion}
                     className="border-control has-checked:border-pine has-checked:bg-mist hover:bg-mist flex min-h-13 cursor-pointer items-center gap-3 rounded-md border px-4 py-2"
                   >
                     <input
-                      type="checkbox"
+                      type={question.multiple ? "checkbox" : "radio"}
                       name="chosen"
                       value={suggestion}
                       defaultChecked={question.response?.chosen.includes(suggestion)}
+                      aria-describedby={
+                        question.details[index] ? `detail-${question.id}-${index}` : undefined
+                      }
+                      aria-labelledby={`label-${question.id}-${index}`}
                       className="accent-pine size-5 shrink-0"
                     />
-                    {suggestion}
+                    <span className="min-w-0">
+                      <span id={`label-${question.id}-${index}`} className="block">
+                        {suggestion}
+                      </span>
+                      {question.details[index] ? (
+                        <span
+                          id={`detail-${question.id}-${index}`}
+                          className="text-muted block text-sm"
+                        >
+                          {question.details[index]}
+                        </span>
+                      ) : null}
+                    </span>
                   </label>
                 ))}
               </div>
+              {question.multiple ? null : (
+                // A radio button cannot be cleared by choosing it again.
+                <Button
+                  variant="quiet"
+                  onClick={clearChoice}
+                  className="mt-1 hidden group-has-checked:inline-flex"
+                >
+                  Clear my choice
+                </Button>
+              )}
             </fieldset>
           ) : null}
           <label htmlFor="response-text" className="mt-6 mb-2 block font-semibold">
@@ -197,7 +240,13 @@ export function ResponseForm({
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <Button type="submit" pending={busy("answered")} className="min-h-13 px-8 text-base">
-            {busy("answered") ? "Saving…" : editing ? "Save changes" : "Save and continue"}
+            {busy("answered")
+              ? editing
+                ? "Saving…"
+                : "Reading your answer…"
+              : editing
+                ? "Save changes"
+                : "Save and continue"}
           </Button>
           <Button
             variant="secondary"
