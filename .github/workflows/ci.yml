@@ -105,6 +105,39 @@ jobs:
               -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
               "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?upsert=true&teamId=$VERCEL_ORG_ID" |
             jq -e '(.failed // []) | length == 0' > /dev/null
+      # Runs before the new version goes live. If the database is not ready, the deploy stops.
+      - name: Prepare the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          API_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "$SUPABASE_DB_URL" ]; then
+            # Stops the test site's changes from reaching production, or the reverse.
+            ref=$(echo "$API_URL" | sed -E 's#^https?://([^.:/]+).*#\1#')
+            if [ -z "$ref" ] || [[ "$SUPABASE_DB_URL" != *"$ref"* ]]; then
+              echo "::error::SUPABASE_DB_URL is for a different Supabase project than the app uses."
+              exit 1
+            fi
+            npx --yes supabase@3.5.0 db push --db-url "$SUPABASE_DB_URL" --yes
+          else
+            echo "::notice::SUPABASE_DB_URL is not set, so migrations are not applied. Checking tables only."
+          fi
+          missing=""
+          for table in $(grep -ohE '^create table public\.[a-z_]+' supabase/migrations/*.sql | sed 's/.*\.//'); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "apikey: $SECRET_KEY" \
+              "${API_URL%/}/rest/v1/$table?limit=0" || true)
+            case "$code" in
+              200 | 403) ;; # 403: the table is there, but the server may not read it.
+              404) missing="$missing $table" ;;
+              *) echo "::error::Could not check the table $table (status $code)."; exit 1 ;;
+            esac
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::The database is missing these tables:$missing. Apply the new migrations, then re-run this job."
+            exit 1
+          fi
+          echo "Every table is there."
       - name: Deploy production
         if: github.ref_name == 'main'
         run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
