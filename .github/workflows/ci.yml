@@ -89,6 +89,7 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           TEAM_EMAIL: ${{ secrets.TEAM_EMAIL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           set -o pipefail
           names=$(grep -oE '^[A-Z_]+' .env.example)

@@ -53,3 +53,9 @@ export function emailEnv() {
   if (typeof window !== "undefined") throw new Error("emailEnv() must never run in the browser");
   return parse(emailSchema, process.env, "email");
 }
+
+/** Without a key AI is off, and discovery uses only the prepared questions. */
+export function openAiKey() {
+  if (typeof window !== "undefined") throw new Error("openAiKey() must never run in the browser");
+  return process.env.OPENAI_API_KEY?.trim() || null;
+}

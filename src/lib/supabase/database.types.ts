@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "discovery_sessions": {
+            "ai_calls": {
+                  Row: {
+                    "cached_tokens": number | null,"created_at": string,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"outcome": string,"output_tokens": number | null,"project_id": string,"prompt_version": number,"purpose": string,"reserved_tokens": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cached_tokens"?: number | null,"created_at"?: string,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model": string,"outcome"?: string,"output_tokens"?: number | null,"project_id": string,"prompt_version": number,"purpose": string,"reserved_tokens": number
+                  }
+                  Update: {
+                    "cached_tokens"?: number | null,"created_at"?: string,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model"?: string,"outcome"?: string,"output_tokens"?: number | null,"project_id"?: string,"prompt_version"?: number,"purpose"?: string,"reserved_tokens"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_calls_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_sessions": {
                   Row: {
                     "bank_version": number,"created_at": string,"id": string,"max_questions": number,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"updated_at": string,"version": number
                   }
@@ -177,6 +197,9 @@ isOneToOne: true
                            },
 "record_enquiry":
 { Args: { "p_email": string,"p_ip_hash": string,"p_message": string,"p_name": string }; Returns: string
+                           },
+"reserve_ai_call":
+{ Args: { "p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
                            }
           }
           Enums: {
