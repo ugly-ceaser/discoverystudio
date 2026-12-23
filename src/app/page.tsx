@@ -5,6 +5,7 @@ import { LinkHint } from "@/components/ui/link-hint";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { DawnCanvas } from "@/features/landing/dawn-canvas";
 import { EvidenceDemo } from "@/features/landing/evidence-demo";
+import { projectPath } from "@/features/projects/queries";
 import { StartForm } from "@/features/start/start-form";
 import { getVisit } from "@/server/visit";
 
@@ -29,13 +30,16 @@ const headerLinks = {
 };
 
 /** What a signed-in client does next. */
-function nextStep(project: { name: string | null; steps_done: number }) {
-  const name = project.name ?? "Your idea";
+function nextStep(project: { name: string | null; steps_done: number; discovery: string | null }) {
   const steps = ["name your project", "tell us what you’re building", "tell us about you"];
-  const next = steps[project.steps_done];
-  return next
-    ? { message: `${name} is saved. Next, ${next}.`, action: "Continue" }
-    : { message: `${name} is set up, and everything is saved.`, action: "Open your project" };
+  const setup = steps[project.steps_done];
+  if (setup) return { message: `Next, ${setup}.`, action: "Continue" };
+  if (project.discovery === "review") {
+    return { message: "Your answers are in.", action: "See your answers" };
+  }
+  return project.discovery
+    ? { message: "Carry on from the question where you stopped.", action: "Continue" }
+    : { message: "You’re ready for your first question.", action: "Continue" };
 }
 
 export default async function HomePage() {
@@ -71,10 +75,10 @@ export default async function HomePage() {
                     Welcome back
                   </h1>
                   <p className="mx-auto mt-5 max-w-xl text-xl leading-relaxed text-balance break-words">
-                    {next.message}
+                    {project.name ?? "Your idea"} is saved. {next.message}
                   </p>
                   <ButtonLink
-                    href={`/projects/${project.id}`}
+                    href={projectPath(project)}
                     variant="secondary"
                     className="mt-8 min-h-14 border-white px-10 text-lg"
                   >

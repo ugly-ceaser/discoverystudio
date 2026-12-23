@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { signOut } from "@/features/start/actions";
+import { SignOut } from "@/features/start/sign-out";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = {
@@ -16,18 +15,7 @@ export default async function ProjectsLayout({ children }: { children: ReactNode
     <AppShell
       nav={[{ href: "/projects", label: "Your projects" }]}
       navLabel="Main"
-      account={
-        <form action={signOut}>
-          <p className="text-mist mb-1 hidden text-sm break-words lg:block">{email}</p>
-          <SubmitButton
-            variant="onDark"
-            pendingLabel="Signing out…"
-            className="px-0 hover:bg-transparent"
-          >
-            Sign out
-          </SubmitButton>
-        </form>
-      }
+      account={<SignOut email={email} />}
     >
       {children}
     </AppShell>

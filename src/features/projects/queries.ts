@@ -6,7 +6,7 @@ import type { createClient } from "@/lib/supabase/server";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 const fields =
-  "id, name, type, company, client_role, steps_done, updated_at, discovery_starts!inner(idea)";
+  "id, name, type, company, client_role, steps_done, updated_at, discovery_starts!inner(idea), discovery_sessions(state)";
 
 // Row level security limits both queries to the signed-in person's projects.
 
@@ -16,9 +16,10 @@ export async function listProjects(supabase: Client) {
     .select(fields)
     .order("updated_at", { ascending: false });
   if (error) throw new Error(`Could not load projects: ${error.message}`);
-  return data.map(({ discovery_starts, ...project }) => ({
+  return data.map(({ discovery_starts, discovery_sessions, ...project }) => ({
     ...project,
     idea: discovery_starts.idea,
+    discovery: discovery_sessions?.state ?? null,
   }));
 }
 
@@ -28,8 +29,8 @@ export async function getProject(supabase: Client, id: string) {
   const { data, error } = await supabase.from("projects").select(fields).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the project: ${error.message}`);
   if (!data) return null;
-  const { discovery_starts, ...project } = data;
-  return { ...project, idea: discovery_starts.idea };
+  const { discovery_starts, discovery_sessions, ...project } = data;
+  return { ...project, idea: discovery_starts.idea, discovery: discovery_sessions?.state ?? null };
 }
 
 /** The project opened from one emailed link, if this person owns it. */
@@ -39,8 +40,14 @@ export async function projectFromStart(supabase: Client, start: string) {
   return data?.id ?? null;
 }
 
+/** Straight to the open question when there is one. */
+export const projectPath = (project: { id: string; discovery: string | null }) =>
+  `/projects/${project.id}${project.discovery === "in_progress" ? "/discovery" : ""}`;
+
 /** Where a returning person carries on: straight into their only project, or the list. */
 export async function resumePath(supabase: Client) {
-  const { data } = await supabase.from("projects").select("id").limit(2);
-  return data?.length === 1 ? `/projects/${data[0]!.id}` : "/projects";
+  const { data } = await supabase.from("projects").select("id, discovery_sessions(state)").limit(2);
+  const [project] = data ?? [];
+  if (!project || data!.length > 1) return "/projects";
+  return projectPath({ id: project.id, discovery: project.discovery_sessions?.state ?? null });
 }
