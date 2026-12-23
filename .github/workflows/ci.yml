@@ -120,11 +120,12 @@ jobs:
               exit 1
             fi
             npx --yes supabase@3.5.0 db push --db-url "$SUPABASE_DB_URL" --yes
-          else
-            echo "::notice::SUPABASE_DB_URL is not set, so migrations are not applied. Checking tables only."
+            exit 0
           fi
+          echo "::warning::SUPABASE_DB_URL is not set, so migrations are not applied. Checking tables only."
+          names() { grep -ohiE "^$1 table (if exists )?public\.[a-z_]+" supabase/migrations/*.sql | sed 's/.*\.//' | sort -u; }
           missing=""
-          for table in $(grep -ohE '^create table public\.[a-z_]+' supabase/migrations/*.sql | sed 's/.*\.//'); do
+          for table in $(comm -23 <(names create) <(names drop || true)); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "apikey: $SECRET_KEY" \
               "${API_URL%/}/rest/v1/$table?limit=0" || true)
             case "$code" in
