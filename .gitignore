@@ -22,3 +22,4 @@ namecheap-order-*.pdf
 
 # Vercel link
 .vercel
+.neon
