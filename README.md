@@ -26,6 +26,11 @@ npm run dev
 | http://localhost:55423           | Supabase Studio        |
 | http://localhost:55424           | Test inbox             |
 
+## Branches
+
+- `dev` is for building and testing. Push new work here.
+- `main` is production. It only changes through a pull request from `dev`, once the checks pass.
+
 ## Checks
 
 | Command            | Purpose                                                                    |
