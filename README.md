@@ -37,6 +37,9 @@ Each push to `dev` or `main` runs the checks, copies that branch's GitHub enviro
 `dev` uses the `preview` environment and `main` uses `production`. Change settings in GitHub, not Vercel, then re-run
 the latest workflow. Deleting a secret in GitHub does not delete it from Vercel.
 
+New setting? Add its name to `.env.example` and the "Copy settings to Vercel" step, and its value to both GitHub
+environments. The deploy stops with an error if one is missing.
+
 ## Checks
 
 | Command            | Purpose                                                                    |

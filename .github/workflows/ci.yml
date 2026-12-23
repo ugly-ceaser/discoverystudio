@@ -69,19 +69,34 @@ jobs:
             echo "::error::Add VERCEL_TOKEN under Settings > Secrets and variables > Actions, then re-run this job."
             exit 1
           fi
+      # Every name in .env.example must be listed here and set in the GitHub environment.
       - name: Copy settings to Vercel
         env:
-          ALL: ${{ toJSON(secrets) }}
           TARGET: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          TEAM_EMAIL: ${{ secrets.TEAM_EMAIL }}
         run: |
           set -o pipefail
-          jq -n 'env.ALL | fromjson | to_entries
-            | map(select(.key | test("^(github_token$|VERCEL_)"; "i") | not)
-            | {key, value, type: "encrypted", target: [env.TARGET]})' > "$RUNNER_TEMP/settings.json"
-          echo "Copying: $(jq -r 'map(.key) | join(", ")' "$RUNNER_TEMP/settings.json")"
-          curl -sS --fail -X POST --data "@$RUNNER_TEMP/settings.json" \
-            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
-            "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?upsert=true&teamId=$VERCEL_ORG_ID" |
+          names=$(grep -oE '^[A-Z_]+' .env.example)
+          for name in $names; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing. Add it to the $TARGET environment in GitHub and to this step."
+              exit 1
+            fi
+          done
+          jq -n --arg names "$names" '$names | split("\n")
+            | map({key: ., value: env[.], type: "encrypted", target: [env.TARGET]})' |
+            curl -sS --fail -X POST --data @- \
+              -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+              "https://api.vercel.com/v10/projects/$VERCEL_PROJECT_ID/env?upsert=true&teamId=$VERCEL_ORG_ID" |
             jq -e '(.failed // []) | length == 0' > /dev/null
       - name: Deploy production
         if: github.ref_name == 'main'
