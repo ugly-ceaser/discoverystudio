@@ -1,0 +1,141 @@
+import { categories, categoryLimit, type Category, type Item, type Limits } from "./categories";
+
+/** The rules of the interview. AI may draft a question, but only this code decides what is asked and when it ends. */
+
+/**
+ * What we know about one checklist item.
+ * "answered" means nobody has judged the answer yet. An answer alone is never enough.
+ * "unsure" is not a "no", and "not_applicable" is not a gap.
+ */
+export const ITEM_STATES = [
+  "open",
+  "answered",
+  "partly",
+  "unclear",
+  "conflict",
+  "covered",
+  "unsure",
+  "not_applicable",
+  "skipped",
+] as const;
+export type ItemState = (typeof ITEM_STATES)[number];
+
+export type Interview = {
+  limits: Limits;
+  /** Every question so far, in order. */
+  asked: { category: string; item: string }[];
+  /** Items missing here are open. */
+  items: Record<string, ItemState>;
+  skippedCategories: string[];
+  notApplicable: string[];
+};
+
+export type Target = { category: string; item: string; clarification: boolean };
+
+const NEEDS_MORE: ItemState[] = ["partly", "unclear", "conflict"];
+const stateOf = (interview: Interview, item: Item) => interview.items[item.key] ?? "open";
+const isRelevant = ({ skippedCategories, notApplicable }: Interview, { key }: Category) =>
+  !skippedCategories.includes(key) && !notApplicable.includes(key);
+
+/** The best question to ask in one category, or null when it is done or out of questions. */
+function targetIn(interview: Interview, category: Category): Target | null {
+  const { limits, asked } = interview;
+  if (!isRelevant(interview, category)) return null;
+  const mine = asked.filter((question) => question.category === category.key);
+  const items = new Set(mine.map((question) => question.item));
+  if (mine.length >= categoryLimit(limits, category.key)) return null;
+
+  const left = limits.total - asked.length;
+  if (left < 1) return null;
+  // Later categories must each still get a question.
+  const waiting = categories.filter(
+    (other) =>
+      other !== category &&
+      isRelevant(interview, other) &&
+      !asked.some((question) => question.category === other.key) &&
+      other.items.some((item) => item.must && stateOf(interview, item) === "open"),
+  ).length;
+  if (mine.length > 0 && left - 1 < waiting) return null;
+
+  const mayClarify = mine.length - items.size < limits.clarifications;
+  const ready = category.items.filter((item) => {
+    if (!item.question) return false;
+    const state = stateOf(interview, item);
+    if (items.has(item.key)) return mayClarify && (state === "open" || NEEDS_MORE.includes(state));
+    return state === "open" || NEEDS_MORE.includes(state);
+  });
+  // Finish what was started, then what we must learn, then what is useful.
+  const next =
+    ready.find((item) => items.has(item.key)) ?? ready.find((item) => item.must) ?? ready[0];
+  return next
+    ? { category: category.key, item: next.key, clarification: items.has(next.key) }
+    : null;
+}
+
+/**
+ * Both places the interview could go. AI drafts a question for each, and the
+ * backend picks one after it has judged the answer.
+ */
+export function targets(interview: Interview): { stay: Target | null; move: Target | null } {
+  const last = interview.asked.at(-1)?.category;
+  const at = categories.findIndex((category) => category.key === last);
+  const others = [...categories.slice(at + 1), ...categories.slice(0, Math.max(at, 0))];
+  let move: Target | null = null;
+  for (const category of others) if ((move = targetIn(interview, category))) break;
+  return { stay: at < 0 ? null : targetIn(interview, categories[at]!), move };
+}
+
+/** What to ask next, or null when the interview is over. */
+export function nextTarget(interview: Interview): Target | null {
+  const { stay, move } = targets(interview);
+  return stay ?? move;
+}
+
+export function preparedQuestion(target: Target) {
+  const item = categories.flatMap(({ items }) => items).find(({ key }) => key === target.item);
+  if (!item?.question) throw new Error(`No prepared question for ${target.item}`);
+  return item.question;
+}
+
+export type CategoryState =
+  | "NOT_EXPLORED"
+  | "IN_PROGRESS"
+  | "NEEDS_CLARIFICATION"
+  | "SUFFICIENT"
+  | "CONFIRMED"
+  | "NOT_APPLICABLE";
+
+/** `confirmed` lists categories the client approved in the review. Nothing else may confirm one. */
+export function categoryState(
+  interview: Interview,
+  category: Category,
+  confirmed: string[] = [],
+): CategoryState {
+  if (confirmed.includes(category.key)) return "CONFIRMED";
+  if (interview.notApplicable.includes(category.key)) return "NOT_APPLICABLE";
+  const required = category.items.filter((item) => item.must).map((i) => stateOf(interview, i));
+  if (required.every((state) => state === "not_applicable")) return "NOT_APPLICABLE";
+  const all = category.items.map((item) => stateOf(interview, item));
+  if (all.some((state) => state === "unsure" || NEEDS_MORE.includes(state)))
+    return "NEEDS_CLARIFICATION";
+  if (required.every((state) => state === "covered" || state === "not_applicable"))
+    return "SUFFICIENT";
+  const started = interview.asked.some((question) => question.category === category.key);
+  return started || all.some((state) => state !== "open") ? "IN_PROGRESS" : "NOT_EXPLORED";
+}
+
+/** What the review must list as unresolved. "Doesn't apply" is an answer, so it is not here. */
+export function openPoints(interview: Interview) {
+  const points = { unsure: [] as string[], unclear: [] as string[], notDiscussed: [] as string[] };
+  for (const category of categories) {
+    if (interview.notApplicable.includes(category.key)) continue;
+    for (const item of category.items) {
+      const state = stateOf(interview, item);
+      if (state === "unsure") points.unsure.push(item.key);
+      else if (NEEDS_MORE.includes(state)) points.unclear.push(item.key);
+      else if (item.must && (state === "open" || state === "skipped"))
+        points.notDiscussed.push(item.key);
+    }
+  }
+  return points;
+}

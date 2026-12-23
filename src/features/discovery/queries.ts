@@ -32,7 +32,9 @@ export async function getDiscovery(supabase: Client, projectId: string) {
       const answer = responses.find((response) => !replaced.has(response.id));
       return {
         ...question,
-        answer: answer ? { id: answer.id, text: answer.original_text } : null,
+        // Only the interview, which has its own flow, leaves these empty.
+        bank_key: question.bank_key ?? "",
+        answer: answer ? { id: answer.id, text: answer.original_text ?? "" } : null,
         corrected: responses.length > 1,
       };
     }),
