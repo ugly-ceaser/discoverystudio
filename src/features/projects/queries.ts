@@ -6,7 +6,7 @@ import type { createClient } from "@/lib/supabase/server";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 const fields =
-  "id, name, type, company, client_role, steps_done, updated_at, discovery_starts!inner(idea), discovery_sessions(state)";
+  "id, name, type, company, client_role, steps_done, updated_at, discovery_starts!inner(idea), discovery_sessions(state, bank_version)";
 
 // Row level security limits both queries to the signed-in person's projects.
 
@@ -30,7 +30,13 @@ export async function getProject(supabase: Client, id: string) {
   if (error) throw new Error(`Could not load the project: ${error.message}`);
   if (!data) return null;
   const { discovery_starts, discovery_sessions, ...project } = data;
-  return { ...project, idea: discovery_starts.idea, discovery: discovery_sessions?.state ?? null };
+  return {
+    ...project,
+    idea: discovery_starts.idea,
+    discovery: discovery_sessions?.state ?? null,
+    /** The version of the discovery rules its session started with. */
+    rules: discovery_sessions?.bank_version ?? null,
+  };
 }
 
 /** The project opened from one emailed link, if this person owns it. */
@@ -42,7 +48,7 @@ export async function projectFromStart(supabase: Client, start: string) {
 
 /** Straight to the open question when there is one. */
 export const projectPath = (project: { id: string; discovery: string | null }) =>
-  `/projects/${project.id}${project.discovery === "in_progress" ? "/discovery" : ""}`;
+  `/projects/${project.id}${["in_progress", "thinking"].includes(project.discovery ?? "") ? "/discovery" : ""}`;
 
 /** Where a returning person carries on: straight into their only project, or the list. */
 export async function resumePath(supabase: Client) {

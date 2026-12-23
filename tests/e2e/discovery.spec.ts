@@ -1,7 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { bank } from "../../src/features/discovery/bank";
-import { asNewVisitor, finishSetup, newEmail, openNewestLink, requestSignIn } from "./helpers";
+import {
+  asNewVisitor,
+  finishSetup,
+  newEmail,
+  openNewestLink,
+  requestSignIn,
+  startOldDiscovery,
+} from "./helpers";
+
+// Sessions that started with the first set of questions finish on them.
 
 test.beforeEach(({ page }) => asNewVisitor(page));
 
@@ -10,7 +19,7 @@ const save = { name: "Save and continue" };
 test("a client answers every question and corrects one", async ({ page }) => {
   test.setTimeout(60_000);
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await expect(page.getByRole("heading", { name: bank[0]!.text })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", save).click();
@@ -46,7 +55,7 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
   test.setTimeout(60_000);
   const email = newEmail();
   await finishSetup(page, email);
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await page.getByRole("textbox").fill("We run a clinic");
   await page.getByRole("button", save).click();
   await expect(page.getByRole("heading", { name: bank[1]!.text })).toBeFocused();
@@ -94,7 +103,7 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
 
 test("a lost reply does not save an answer twice", async ({ page }) => {
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await page.getByRole("textbox").fill("Only once");
   let dropped = false;
   await page.route("**/discovery", async (route) => {
@@ -113,7 +122,7 @@ test("a lost reply does not save an answer twice", async ({ page }) => {
 
 test("answers are private, and drafts leave with the client", async ({ page, browser }) => {
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await expect(page.getByRole("heading", { name: bank[0]!.text })).toBeVisible();
   const url = page.url();
   await page.getByRole("textbox").fill("Private draft");

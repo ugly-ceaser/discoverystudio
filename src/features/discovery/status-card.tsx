@@ -1,19 +1,21 @@
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { beginDiscovery } from "./actions";
-import { canAnswerMore, topicProgress } from "./engine";
-import type { Discovery } from "./queries";
-import { TopicProgress } from "./topic-progress";
+import { TopicProgress, type Topic } from "./topic-progress";
 
 /** Where discovery stands, with the one thing to do next. */
 export function DiscoveryStatus({
   project,
-  discovery,
+  state,
+  topics = [],
+  canAnswerMore = false,
 }: {
   project: string;
-  discovery: Discovery | null;
+  /** Null before discovery starts. */
+  state: string | null;
+  topics?: Topic[];
+  canAnswerMore?: boolean;
 }) {
-  const state = discovery?.session.state;
   const begin = (label: string, variant?: "secondary") => (
     <form action={beginDiscovery}>
       <input type="hidden" name="project" value={project} />
@@ -53,18 +55,18 @@ export function DiscoveryStatus({
     review: {
       title: "Your answers are in",
       text: "Next, we turn them into requirements for you to approve. That part isn’t ready yet. Until then, you can check your answers below.",
-      action:
-        discovery && canAnswerMore(discovery.session, discovery.questions)
-          ? begin("Answer more questions", "secondary")
-          : null,
+      action: canAnswerMore ? begin("Answer more questions", "secondary") : null,
     },
-  }[(state ?? "new") as "new" | "in_progress" | "paused" | "review"];
+  }[
+    (state === "thinking" ? "in_progress" : (state ?? "new")) as
+      "new" | "in_progress" | "paused" | "review"
+  ];
 
   return (
     <section className="bg-mist rounded-md px-6 py-8 sm:px-8">
-      {discovery ? (
+      {topics.length > 0 ? (
         <div className="mb-6 max-w-md">
-          <TopicProgress topics={topicProgress(discovery.session, discovery.questions)} />
+          <TopicProgress topics={topics} />
         </div>
       ) : null}
       <h2 className="text-2xl">{content.title}</h2>

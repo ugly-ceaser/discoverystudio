@@ -9,6 +9,7 @@ import { requireUser } from "@/server/auth";
 const stages: Record<string, string> = {
   new: "Ready for discovery",
   in_progress: "In discovery",
+  thinking: "In discovery",
   paused: "Paused",
   review: "Answers in",
 };

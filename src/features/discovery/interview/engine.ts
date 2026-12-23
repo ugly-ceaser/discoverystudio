@@ -139,3 +139,35 @@ export function openPoints(interview: Interview) {
   }
   return points;
 }
+
+export type ResponseKind = "answered" | "unsure" | "not_applicable" | "skipped";
+
+/**
+ * What the responses about one item say, oldest question first, before AI has judged them.
+ * The newest one counts, but skipping a later question does not undo an earlier answer.
+ */
+export const stateFromResponses = (kinds: ResponseKind[]): ItemState =>
+  kinds.findLast((kind) => kind !== "skipped") ?? (kinds.length > 0 ? "skipped" : "open");
+
+/** The interview as it would be if the client came back for more: skipped things are open again. */
+export const reopened = (interview: Interview): Interview => ({
+  ...interview,
+  skippedCategories: [],
+  items: Object.fromEntries(
+    Object.entries(interview.items).map(([key, state]) => [
+      key,
+      state === "skipped" ? "open" : state,
+    ]),
+  ),
+});
+
+/** Progress for the client: where they are, not how well they answered. */
+export function progress(interview: Interview, current: string | null) {
+  return categories.map(({ key, title }) => {
+    const left = interview.skippedCategories.includes(key) || interview.notApplicable.includes(key);
+    const asked = interview.asked.some((question) => question.category === key);
+    const state =
+      key === current ? "current" : left ? "skipped" : asked ? "done" : ("waiting" as const);
+    return { key, title, state } as const;
+  });
+}

@@ -9,6 +9,8 @@ import { BANK_VERSION, type BankQuestion } from "./bank";
 import { nextQuestion } from "./engine";
 import { getDiscovery } from "./queries";
 import { correctionSchema, moveSchema } from "./schema";
+import { getInterview } from "./interview/queries";
+import { resumeInterview, startInterview } from "./interview/turn";
 
 export type MoveResult =
   | { status: "ok" | "stale" | "limited" | "signed_out" | "failed" }
@@ -42,14 +44,18 @@ async function advance({ project, user, version, action, question, text, key, ne
   return data as "ok" | "stale";
 }
 
-/** Starts discovery, or carries on after a pause or an early finish. */
+/** Starts an interview, or carries on after a pause or an early finish. */
 export async function beginDiscovery(form: FormData) {
   const user = await requireUser();
   const project = String(form.get("project"));
-  const found = await getDiscovery(user.supabase, project);
+  const [interview, found] = await Promise.all([
+    getInterview(user.supabase, project),
+    getDiscovery(user.supabase, project),
+  ]);
   if (!found) {
-    const next = nextQuestion({ question_count: 0, max_questions: 1, skipped_topics: [] }, []);
-    await advance({ project, user: user.id, version: 0, action: "start", next });
+    await startInterview(project, user.id);
+  } else if (interview) {
+    await resumeInterview(project, user.id, interview);
   } else if (found.session.state !== "in_progress") {
     const { session, questions } = found;
     const open = questions.some((question) => question.status === "open");

@@ -230,6 +230,9 @@ isOneToOne: false
 "reserve_ai_call":
 { Args: { "p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
                            },
+"revise_response":
+{ Args: { "p_chosen"?: (string)[],"p_items": Json,"p_key": string,"p_kind": string,"p_project": string,"p_question": string,"p_replaces"?: string,"p_text"?: string,"p_user": string }; Returns: string
+                           },
 "save_interview_items":
 { Args: { "p_items": Json,"p_project": string }; Returns: undefined
                            },

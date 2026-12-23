@@ -1,0 +1,276 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
+import type { MoveResult } from "../actions";
+import { readDraft, saveDraft } from "../drafts";
+import { MoveProblem } from "../move-problem";
+import { ANSWER_MAX } from "../schema";
+import { respond, revise, steer } from "./actions";
+import type { ResponseKind } from "./engine";
+import type { InterviewQuestion } from "./queries";
+
+type Draft = { text: string; chosen: string[] };
+
+function loadDraft(question: string): Draft | null {
+  try {
+    const draft = JSON.parse(readDraft(question)) as Draft;
+    return typeof draft.text === "string" && Array.isArray(draft.chosen) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One question. With `version` it is the open question. Without it, the client has
+ * gone back to change an earlier response, and `back` is where they came from.
+ */
+export function ResponseForm({
+  project,
+  question,
+  version,
+  back,
+}: {
+  project: string;
+  question: Pick<InterviewQuestion, "id" | "text" | "why" | "suggestions" | "response">;
+  version?: number;
+  back?: string;
+}) {
+  const router = useRouter();
+  const editing = version === undefined;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const shown = useRef(question.id);
+  // One key for each response, so a retry after a lost reply cannot save it twice.
+  const key = useRef<string | null>(null);
+  const [result, setResult] = useState<MoveResult | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const busy = (name: string) => pending && working === name;
+  const invalid = result?.status === "invalid" || undefined;
+
+  const read = (): Draft => {
+    const data = new FormData(form.current!);
+    return { text: String(data.get("text") ?? ""), chosen: data.getAll("chosen").map(String) };
+  };
+
+  // The next question replaces this one in place, so tell screen readers.
+  useEffect(() => {
+    key.current = null;
+    const draft = editing ? null : loadDraft(question.id);
+    if (draft) {
+      for (const field of form.current!.querySelectorAll<HTMLInputElement>("[name=chosen]"))
+        field.checked = draft.chosen.includes(field.value);
+      form.current!.querySelector<HTMLTextAreaElement>("[name=text]")!.value = draft.text;
+    }
+    if (shown.current !== question.id) heading.current?.focus();
+    shown.current = question.id;
+  }, [question.id, editing]);
+
+  function send(name: string, save: () => Promise<MoveResult>, done?: () => void) {
+    if (pending) return;
+    setResult(null);
+    setWorking(name);
+    startTransition(async () => {
+      // A lost connection rejects instead of returning a result.
+      const next = await save().catch(() => ({ status: "failed" }) as const);
+      startTransition(() => {
+        setFinishing(false);
+        if (next.status === "ok") return done?.();
+        setResult(next);
+        if (next.status === "stale") router.refresh();
+      });
+    });
+  }
+
+  function reply(kind: ResponseKind, skipCategory = false) {
+    const { text, chosen } = read();
+    if (kind === "answered" && !text.trim() && chosen.length === 0) {
+      setResult({
+        status: "invalid",
+        error: "Choose or write an answer, or use one of the other buttons.",
+      });
+      form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+      return;
+    }
+    key.current ??= crypto.randomUUID();
+    const response = {
+      question: question.id,
+      key: key.current,
+      kind,
+      // Skipping says nothing, so a half-written answer stays a draft.
+      text: kind === "skipped" ? "" : text,
+      chosen: kind === "answered" ? chosen : [],
+    };
+    const name = skipCategory ? "category" : kind;
+    if (editing) {
+      const replaces = question.response?.id ?? null;
+      send(
+        name,
+        () => revise(project, { replaces, response }),
+        () => router.push(back!),
+      );
+    } else {
+      send(
+        name,
+        () => respond(project, { version, skipCategory, response }),
+        () => kind !== "skipped" && saveDraft(question.id, ""),
+      );
+    }
+  }
+
+  const leave = (action: "pause" | "finish") =>
+    send(
+      action,
+      () => steer(project, { version, action }),
+      () => router.push(`/projects/${project}`),
+    );
+
+  return (
+    <>
+      <form
+        ref={form}
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          reply("answered");
+        }}
+        onChange={() => {
+          key.current = null;
+          if (!editing) saveDraft(question.id, JSON.stringify(read()));
+        }}
+      >
+        <h1
+          ref={heading}
+          id="question"
+          tabIndex={-1}
+          className="text-3xl leading-tight outline-none sm:text-4xl"
+        >
+          {question.text}
+        </h1>
+        {question.why ? (
+          <p id="question-why" className="text-muted mt-3 text-lg">
+            <span className="font-semibold">Why we ask:</span> {question.why}
+          </p>
+        ) : null}
+
+        <div key={question.id}>
+          {question.suggestions.length > 0 ? (
+            <fieldset className="mt-7" aria-describedby={question.why ? "question-why" : undefined}>
+              <legend className="mb-2 font-semibold">Choose any that fit</legend>
+              <div className="grid gap-2">
+                {question.suggestions.map((suggestion) => (
+                  <label
+                    key={suggestion}
+                    className="border-control has-checked:border-pine has-checked:bg-mist hover:bg-mist flex min-h-13 cursor-pointer items-center gap-3 rounded-md border px-4 py-2"
+                  >
+                    <input
+                      type="checkbox"
+                      name="chosen"
+                      value={suggestion}
+                      defaultChecked={question.response?.chosen.includes(suggestion)}
+                      className="accent-pine size-5 shrink-0"
+                    />
+                    {suggestion}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <label htmlFor="response-text" className="mt-6 mb-2 block font-semibold">
+            Something else, or more detail
+          </label>
+          <Textarea
+            id="response-text"
+            name="text"
+            aria-invalid={invalid}
+            maxLength={ANSWER_MAX}
+            defaultValue={question.response?.text}
+            className="field-sizing-content max-h-[60svh] min-h-28 p-4 text-lg"
+          />
+        </div>
+        <MoveProblem result={result} />
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Button type="submit" pending={busy("answered")} className="min-h-13 px-8 text-base">
+            {busy("answered") ? "Saving…" : editing ? "Save changes" : "Save and continue"}
+          </Button>
+          <Button
+            variant="secondary"
+            pending={busy("unsure")}
+            onClick={() => reply("unsure")}
+            className="min-h-13"
+          >
+            I’m not sure
+          </Button>
+          <Button
+            variant="secondary"
+            pending={busy("not_applicable")}
+            onClick={() => reply("not_applicable")}
+            className="min-h-13"
+          >
+            This doesn’t apply
+          </Button>
+          {editing ? (
+            <ButtonLink href={back!} variant="quiet" className="min-h-13">
+              Cancel
+            </ButtonLink>
+          ) : (
+            <Button
+              variant="quiet"
+              pending={busy("skipped")}
+              onClick={() => reply("skipped")}
+              className="min-h-13"
+            >
+              Skip for now
+            </Button>
+          )}
+        </div>
+      </form>
+
+      {editing ? null : (
+        <>
+          <div className="border-rule mt-12 flex flex-wrap gap-x-2 gap-y-1 border-t pt-4">
+            <Button variant="quiet" pending={busy("pause")} onClick={() => leave("pause")}>
+              {busy("pause") ? "Pausing…" : "Pause and leave"}
+            </Button>
+            <Button
+              variant="quiet"
+              pending={busy("category")}
+              onClick={() => reply("skipped", true)}
+            >
+              {busy("category") ? "Skipping…" : "Skip this topic"}
+            </Button>
+            <Button variant="quiet" onClick={() => setFinishing(true)}>
+              Finish now
+            </Button>
+          </div>
+          <Modal
+            open={finishing}
+            onClose={() => setFinishing(false)}
+            title="Finish discovery now?"
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setFinishing(false)}>
+                  Keep answering
+                </Button>
+                <Button pending={busy("finish")} onClick={() => leave("finish")}>
+                  {busy("finish") ? "Finishing…" : "Finish now"}
+                </Button>
+              </>
+            }
+          >
+            <p>
+              Your answers so far are saved. Anything we haven’t asked stays open, and you can come
+              back to answer more.
+            </p>
+          </Modal>
+        </>
+      )}
+    </>
+  );
+}

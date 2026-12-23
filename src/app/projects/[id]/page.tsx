@@ -5,6 +5,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Answers } from "@/features/discovery/answers";
 import { getDiscovery } from "@/features/discovery/queries";
+import { canAnswerMore, topicProgress } from "@/features/discovery/engine";
+import { InterviewAnswers } from "@/features/discovery/interview/answers";
+import { nextTarget, progress, reopened } from "@/features/discovery/interview/engine";
+import { getInterview } from "@/features/discovery/interview/queries";
 import { DiscoveryStatus } from "@/features/discovery/status-card";
 import { getProject } from "@/features/projects/queries";
 import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
@@ -34,7 +38,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     );
   }
 
-  const discovery = await getDiscovery(supabase, project.id);
+  const old = project.rules === 1 ? await getDiscovery(supabase, project.id) : null;
+  const interview = old ? null : await getInterview(supabase, project.id);
   const details = [
     { label: "Project name", value: project.name, step: 1 },
     { label: "Building", value: PROJECT_TYPES[project.type as ProjectType], step: 2 },
@@ -45,8 +50,29 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     <>
       <PageHeader title={project.name ?? "Your project"} />
       <div className="grid gap-10">
-        <DiscoveryStatus project={project.id} discovery={discovery} />
-        {discovery ? <Answers project={project.id} questions={discovery.questions} /> : null}
+        {interview ? (
+          <>
+            <DiscoveryStatus
+              project={project.id}
+              state={interview.state}
+              topics={progress(interview.rules, interview.open?.category ?? null)}
+              canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
+            />
+            <InterviewAnswers project={project.id} questions={interview.questions} />
+          </>
+        ) : old ? (
+          <>
+            <DiscoveryStatus
+              project={project.id}
+              state={old.session.state}
+              topics={topicProgress(old.session, old.questions)}
+              canAnswerMore={canAnswerMore(old.session, old.questions)}
+            />
+            <Answers project={project.id} questions={old.questions} />
+          </>
+        ) : (
+          <DiscoveryStatus project={project.id} state={null} />
+        )}
         <Panel title="Your idea, in your words">{idea}</Panel>
         <Panel title="Project details">
           <dl className="divide-rule divide-y">

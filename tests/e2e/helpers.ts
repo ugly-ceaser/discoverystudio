@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { bank } from "../../src/features/discovery/bank";
 
 // Needs local Supabase (`npm run db:start`), whose test inbox catches the email.
 export const inbox = "http://127.0.0.1:55424/api/v1";
@@ -66,4 +68,29 @@ export async function finishSetup(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Tell us about you" })).toBeVisible();
   await next.click();
   await expect(page.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
+}
+
+export const database = () =>
+  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
+
+/** The project on screen, with its owner. */
+export async function openedProject(page: Page) {
+  const project = page.url().match(/projects\/([0-9a-f-]{36})/)![1]!;
+  const { data } = await database().from("projects").select("owner_id").eq("id", project).single();
+  return { project, user: data!.owner_id as string };
+}
+
+/** Puts a session on the old questions, as those started before the interview were. */
+export async function startOldDiscovery(page: Page) {
+  const { project, user } = await openedProject(page);
+  const { data } = await database().rpc("advance_discovery", {
+    p_project: project,
+    p_user: user,
+    p_version: 0,
+    p_action: "start",
+    p_next: bank[0],
+    p_bank_version: 1,
+  });
+  expect(data).toBe("ok");
+  await page.goto(`/projects/${project}/discovery`);
 }

@@ -8,12 +8,10 @@ const words: Record<TopicState, string> = {
   waiting: "still to come",
 };
 
+export type Topic = { key: string; title: string; state: TopicState };
+
 /** Progress by topic. Never a count of questions, which only puts people off. */
-export function TopicProgress({
-  topics,
-}: {
-  topics: { key: string; title: string; state: TopicState }[];
-}) {
+export function TopicProgress({ topics }: { topics: Topic[] }) {
   return (
     <ol aria-label="Topics" className="flex gap-1.5">
       {topics.map(({ key, title, state }) => (

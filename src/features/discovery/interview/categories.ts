@@ -29,6 +29,9 @@ export type Category = {
   key: string;
   title: string;
   stage: string;
+  /** Shown before discovery starts, and beside each question. */
+  asks: string;
+  find: string;
   /** Whether AI may suggest skipping it, with evidence. The others matter to every project. */
   canSkip: boolean;
   items: Item[];
@@ -58,6 +61,8 @@ export const categories: Category[] = [
     key: "business",
     title: "Business overview",
     stage: BUSINESS,
+    asks: "What do you do, and why build this now?",
+    find: "The setting your product has to work in, and what changed to make this the right time.",
     canSkip: false,
     items: [
       must(
@@ -91,6 +96,8 @@ export const categories: Category[] = [
     key: "audience",
     title: "Target audience",
     stage: BUSINESS,
+    asks: "Who will use it, and what do they come to do?",
+    find: "Each kind of person, what they need to get done, and what they should not see or change.",
     canSkip: false,
     items: [
       must(
@@ -123,6 +130,8 @@ export const categories: Category[] = [
     key: "goals",
     title: "Goals and objectives",
     stage: BUSINESS,
+    asks: "What goes wrong today, and what should be better?",
+    find: "The one problem worth solving first, and the result you want.",
     canSkip: false,
     items: [
       must(
@@ -156,6 +165,8 @@ export const categories: Category[] = [
     key: "functionality",
     title: "Functionality",
     stage: PRODUCT,
+    asks: "What must people be able to do with it?",
+    find: "Every action the product has to support, and which ones you need on day one.",
     canSkip: false,
     items: [
       must(
@@ -214,6 +225,8 @@ export const categories: Category[] = [
     key: "experience",
     title: "User experience and journey",
     stage: PRODUCT,
+    asks: "How will people find it and get started?",
+    find: "The path from first visit to getting something done, and whether people need an account.",
     canSkip: true,
     items: [
       must(
@@ -248,6 +261,8 @@ export const categories: Category[] = [
     key: "design",
     title: "Design and branding",
     stage: PRODUCT,
+    asks: "How should it look and feel?",
+    find: "The branding you already have, and the style you want.",
     canSkip: true,
     items: [
       must(
@@ -284,6 +299,8 @@ export const categories: Category[] = [
     key: "content",
     title: "Content and information",
     stage: PRODUCT,
+    asks: "What will it show or keep?",
+    find: "The records, words and pictures involved, and where they come from.",
     canSkip: false,
     items: [
       must(
@@ -307,6 +324,8 @@ export const categories: Category[] = [
     key: "operations",
     title: "Operations and workflows",
     stage: OPERATIONS,
+    asks: "What happens behind the scenes?",
+    find: "The steps you or your team take when something new comes in.",
     canSkip: true,
     items: [
       must(
@@ -329,6 +348,8 @@ export const categories: Category[] = [
     key: "payments",
     title: "Payments and other services",
     stage: OPERATIONS,
+    asks: "Will people pay, and what must it connect to?",
+    find: "How money is taken, if at all, and the tools it has to work with.",
     canSkip: true,
     items: [
       must(
@@ -358,6 +379,8 @@ export const categories: Category[] = [
     key: "administration",
     title: "Administration and management",
     stage: OPERATIONS,
+    asks: "Who will look after it?",
+    find: "Who runs it day to day, and what they can change without a developer.",
     canSkip: true,
     items: [
       must(
@@ -381,6 +404,8 @@ export const categories: Category[] = [
     key: "security",
     title: "Security and privacy",
     stage: LIMITS_STAGE,
+    asks: "What is private, and who may see it?",
+    find: "The information that needs protecting, and who should have access.",
     canSkip: false,
     items: [
       must(
@@ -415,6 +440,8 @@ export const categories: Category[] = [
     key: "budget",
     title: "Budget, timeline and expectations",
     stage: LIMITS_STAGE,
+    asks: "When do you need it, and what can you spend?",
+    find: "The dates and budget that shape a realistic first version.",
     canSkip: false,
     items: [
       must(
@@ -447,3 +474,8 @@ export const findCategory = (key: string) =>
 
 export const categoryLimit = (limits: Limits, category: string) =>
   limits.categories[category] ?? limits.category;
+
+export const stages = [...new Set(categories.map(({ stage }) => stage))].map((title) => ({
+  title,
+  categories: categories.filter(({ stage }) => stage === title),
+}));

@@ -6,6 +6,8 @@ import {
   nextTarget,
   openPoints,
   preparedQuestion,
+  reopened,
+  stateFromResponses,
   targets,
   type Interview,
   type ItemState,
@@ -70,13 +72,15 @@ describe("the checklist", () => {
 
 describe("limits", () => {
   it("hold in 2,000 random interviews, and every one ends", () => {
+    // Plain checks, because this many calls to `expect` take seconds.
+    const broken: string[] = [];
     for (let seed = 1; seed <= 2000; seed++) {
       const random = randomFrom(seed);
       const interview = fresh({ limits: { ...LIMITS, total: 1 + Math.floor(random() * 40) } });
+      const rule = (holds: boolean, name: string) => holds || broken.push(`seed ${seed}: ${name}`);
       let moves = 0;
       for (let next = nextTarget(interview); next; next = nextTarget(interview)) {
-        const label = `seed ${seed}`;
-        expect(interview.skippedCategories, label).not.toContain(next.category);
+        rule(!interview.skippedCategories.includes(next.category), "asked in a skipped category");
         interview.asked.push({ category: next.category, item: next.item });
         // Any item may change, as one answer can cover or contradict others.
         for (const { items } of categories)
@@ -88,11 +92,16 @@ describe("limits", () => {
 
         const mine = interview.asked.filter(({ category }) => category === next!.category);
         const repeats = mine.length - new Set(mine.map(({ item }) => item)).size;
-        expect(mine.length, label).toBeLessThanOrEqual(categoryLimit(LIMITS, next.category));
-        expect(repeats, label).toBeLessThanOrEqual(LIMITS.clarifications);
-        expect(++moves, label).toBeLessThanOrEqual(interview.limits.total);
+        rule(mine.length <= categoryLimit(LIMITS, next.category), "category limit");
+        rule(repeats <= LIMITS.clarifications, "clarification limit");
+        if (++moves > interview.limits.total) {
+          rule(false, "did not end");
+          break;
+        }
       }
+      rule(moves > 0, "asked nothing");
     }
+    expect(broken).toEqual([]);
   });
 
   it("reach every category, even when no answer is ever clear", () => {
@@ -202,4 +211,20 @@ it("lists what is still open, without the things that do not apply", () => {
   expect(points.notDiscussed).toContain("goals.result");
   expect(points.notDiscussed).not.toContain("goals.problem");
   expect(points.notDiscussed).not.toContain("payments.taken");
+});
+
+describe("responses before AI has judged them", () => {
+  it("keeps the newest one, but a later skip does not undo an answer", () => {
+    expect(stateFromResponses([])).toBe("open");
+    expect(stateFromResponses(["skipped"])).toBe("skipped");
+    expect(stateFromResponses(["answered", "skipped"])).toBe("answered");
+    expect(stateFromResponses(["answered", "unsure"])).toBe("unsure");
+    expect(stateFromResponses(["not_applicable"])).toBe("not_applicable");
+  });
+  it("offers skipped things again when the client comes back, and nothing else", () => {
+    const items = { "business.what": "skipped", "business.why_now": "unsure" } as const;
+    const again = reopened(fresh({ items, skippedCategories: ["design"] }));
+    expect(again.items).toEqual({ "business.what": "open", "business.why_now": "unsure" });
+    expect(again.skippedCategories).toEqual([]);
+  });
 });
