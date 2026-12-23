@@ -1,0 +1,36 @@
+# Discovery Studio
+
+Guided product discovery. Clients answer questions, and Discovery Studio turns their own words into requirements they approve.
+
+## Run it locally
+
+You need Node 22.12 or later, and Docker.
+
+```bash
+npm install
+npm run db:start            # local Supabase on ports 55420 to 55429
+npx supabase status         # shows the local keys
+```
+
+Copy `.env.example` to `.env.local`, add the publishable and secret keys, then run the app. Emails go to a local test inbox and never leave your computer.
+
+```bash
+npm run dev
+```
+
+| Address                          | What it is             |
+| -------------------------------- | ---------------------- |
+| http://localhost:3000            | App                    |
+| http://localhost:3000/styleguide | Shared components      |
+| http://localhost:3000/api/health | App and database check |
+| http://localhost:55423           | Supabase Studio        |
+| http://localhost:55424           | Test inbox             |
+
+## Checks
+
+| Command            | Purpose                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `npm run check`    | Formatting, lint, types, unit tests and production build                   |
+| `npm run test:e2e` | Browser and accessibility tests in Chrome. Start Supabase and build first. |
+| `npm run db:test`  | Database permission tests                                                  |
+| `npm run db:types` | Regenerate database types after a migration                                |

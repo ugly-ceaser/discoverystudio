@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+/* Brand tokens. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-pine: #0f3d3e;
+  --color-pine-deep: #0a2c2d;
+  --color-ink: #17211f;
+  --color-muted: #53625f;
+  --color-mist: #eaf0ee;
+  --color-rule: #cbd8d5;
+  --color-control: #758884;
+  /* Evidence only: yellow always means "the client said this". */
+  --color-highlight: #ffd23f;
+  /* Suggested, not confirmed. Always paired with a text label. */
+  --color-clay: #a8482c;
+  --color-clay-wash: #f8ebe6;
+  --color-danger: #b3261e;
+  --color-danger-wash: #fbeae9;
+
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+@layer base {
+  body {
+    @apply text-ink bg-white font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-pine font-bold text-balance;
+    letter-spacing: -0.02em;
+  }
+  p {
+    @apply text-pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+  .on-pine :focus-visible {
+    outline-color: var(--color-white);
+  }
+  ::selection {
+    background: var(--color-pine);
+    color: var(--color-white);
+  }
+}
+
+@layer components {
+  /* The landing page uses green, yellow and white only. Other tokens resolve to green. */
+  .three-colors {
+    --color-ink: var(--color-pine);
+    --color-muted: var(--color-pine);
+    --color-rule: var(--color-pine);
+    --color-control: var(--color-pine);
+    --color-clay: var(--color-pine);
+    --color-danger: var(--color-pine);
+    --color-pine-deep: var(--color-pine);
+    color: var(--color-pine);
+  }
+  /* A highlighter stroke. It draws across when it first appears. */
+  .marker {
+    padding-inline: 0.12em;
+    margin-inline: -0.06em;
+    background: linear-gradient(var(--color-highlight), var(--color-highlight)) no-repeat 0 55% /
+      100% 86%;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* Drawn here because browsers shift the built-in checkbox color on hover. */
+  .checkbox {
+    border: 2px solid var(--color-pine);
+    border-radius: 4px;
+    appearance: none;
+    background: var(--color-white) center / 100% no-repeat;
+  }
+  .checkbox:checked {
+    background-color: var(--color-pine);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E");
+  }
+  @media (forced-colors: active) {
+    .checkbox {
+      appearance: auto;
+    }
+  }
+  /* Night to day. The canvas draws over this; it remains when WebGL is unavailable. */
+  .dawn {
+    background: linear-gradient(var(--color-pine) 62%, var(--color-white));
+  }
+  .daylight {
+    background: linear-gradient(var(--color-white), var(--color-highlight) 62%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+    mark.marker {
+      animation: marker-draw 450ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Things come into focus, like an idea becoming clear. Never hidden, only blurred. */
+    .focus-in {
+      animation: come-into-focus 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @supports (animation-timeline: view()) {
+      .focus-on-scroll {
+        animation: come-into-focus linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 80%;
+      }
+    }
+  }
+  @keyframes come-into-focus {
+    from {
+      filter: blur(18px);
+    }
+  }
+  @keyframes marker-draw {
+    from {
+      background-size: 0% 86%;
+    }
+  }
+}

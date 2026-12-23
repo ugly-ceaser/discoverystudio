@@ -1,0 +1,87 @@
+export type Email = { subject: string; text: string; html: string };
+
+type Content = {
+  subject: string;
+  title: string;
+  body: string;
+  action?: { label: string; href: string };
+  note: string;
+};
+
+const PINE = "#0f3d3e";
+const YELLOW = "#ffd23f";
+const font = "font-family:'Schibsted Grotesk',Helvetica,Arial,sans-serif";
+
+export function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** One layout for every Discovery Studio email. Tables and inline styles, because mail apps need them. */
+function render({ subject, title, body, action, note }: Content): Email {
+  const button = action
+    ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${YELLOW};border-radius:8px">
+<a href="${escapeHtml(action.href)}" style="display:inline-block;padding:15px 28px;font-size:17px;font-weight:700;color:${PINE};text-decoration:none;${font}">${escapeHtml(action.label)}</a>
+</td></tr></table>`
+    : "";
+  const link = action ? `${action.label}:\n${action.href}\n\n` : "";
+  return {
+    subject,
+    text: `${title}\n\n${body}\n\n${link}${note}\n\nDiscovery Studio\n`,
+    html: `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;background:#ffffff;color:${PINE};${font}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td align="center" style="padding:32px 20px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="background:${PINE};padding:20px 32px;border-radius:12px 12px 0 0;color:#ffffff;font-size:20px;font-weight:700;${font}">discovery studio<span style="color:${YELLOW}">.</span></td></tr>
+<tr><td style="border:1px solid ${PINE};border-top:0;border-radius:0 0 12px 12px;padding:36px 32px;${font}">
+<h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:${PINE}">${escapeHtml(title)}</h1>
+<p style="margin:0 0 28px;font-size:17px;line-height:1.6;white-space:pre-line;color:${PINE}">${escapeHtml(body)}</p>
+${button}
+<p style="margin:28px 0 0;font-size:14px;line-height:1.6;color:${PINE}">${escapeHtml(note)}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`,
+  };
+}
+
+/**
+ * Anyone can type any address into the form, so this never repeats the name or
+ * idea they typed. Otherwise the form could send strangers' messages for them.
+ */
+export function startEmail(link: string) {
+  return render({
+    subject: "Start your product discovery",
+    title: "Your idea is saved",
+    body: "Open your private link to confirm your email address and start discovery.",
+    action: { label: "Start discovery", href: link },
+    // Matches auth.email.otp_expiry in supabase/config.jsonc.
+    note: "This link works once and lasts for 1 hour. If you didn’t ask for it, ignore this email.",
+  });
+}
+
+/** Goes to the team only. Replying answers the visitor. */
+export function enquiryEmail({
+  name,
+  email,
+  message,
+}: Record<"name" | "email" | "message", string>) {
+  return render({
+    subject: "New question from the website",
+    title: `${name} asked a question`,
+    body: message,
+    note: `Reply to this email to answer ${email}.`,
+  });
+}

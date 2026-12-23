@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
+import { buttonClasses } from "@/components/ui/button";
+import { DawnCanvas } from "@/features/landing/dawn-canvas";
+import { EvidenceDemo } from "@/features/landing/evidence-demo";
+import { StartForm } from "@/features/start/start-form";
+
+export const metadata: Metadata = {
+  title: { absolute: "Discovery Studio: get the product in your head clearly written down" },
+  description:
+    "Answer simple questions, approve each requirement, and get your product requirements document by email. $8 per document.",
+};
+
+const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
+
+const steps = [
+  { title: "Tell us your idea", detail: "We ask one simple question at a time." },
+  { title: "Check we got it right", detail: "See each requirement beside your own words." },
+  { title: "Get your PRD", detail: "We email the PDF as soon as it’s ready." },
+];
+
+export default function HomePage() {
+  return (
+    <div className="three-colors">
+      <main>
+        <section className="dawn relative isolate flex min-h-svh flex-col overflow-hidden">
+          <DawnCanvas />
+          <div className={`${wrap} py-6`}>
+            <Logo reversed />
+          </div>
+          <div
+            className={`${wrap} flex flex-1 flex-col items-center justify-between pt-10 pb-24 text-center sm:pt-[clamp(0.5rem,16svh-5.5rem,6rem)] sm:pb-[clamp(2rem,24svh-7rem,7rem)]`}
+          >
+            <div
+              data-sky
+              className="focus-in mb-24 text-white sm:mb-[clamp(3.5rem,30svh-8rem,10rem)]"
+            >
+              <h1 className="text-[clamp(2.25rem,10.5vw,3.75rem)] leading-[1.06] tracking-[-0.04em] text-white sm:text-[clamp(2.75rem,min(7vw,11.5svh),5.75rem)]">
+                The product in your head, <span className="lg:block">clearly written down</span>
+              </h1>
+              <p className="mt-6 text-[1.75rem] leading-tight font-bold tracking-[-0.02em] sm:text-[clamp(1.75rem,4.8svh,2.75rem)]">
+                Your finished PRD for <span className="text-highlight">$8</span>
+              </p>
+              <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-balance sm:max-w-none">
+                <span className="sm:block">
+                  Answer simple questions, approve every requirement,{" "}
+                </span>
+                <span className="sm:block">
+                  and get your product requirements document by email.
+                </span>
+              </p>
+            </div>
+            <StartForm />
+          </div>
+        </section>
+
+        <section className={`${wrap} py-20 sm:py-32`}>
+          <h2 className="mb-14 max-w-2xl text-4xl leading-tight sm:mb-20 sm:text-6xl">
+            See the words behind every requirement
+          </h2>
+          <EvidenceDemo />
+        </section>
+
+        <div className="daylight">
+          <section
+            className={`${wrap} grid gap-10 py-20 sm:py-32 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-20`}
+          >
+            <h2 className="text-4xl leading-tight sm:text-5xl">
+              <span className="focus-on-scroll block text-[clamp(9rem,28vw,21rem)] leading-[0.8] tracking-[-0.07em]">
+                $8
+              </span>
+              <span className="mt-8 block">for each PRD</span>
+            </h2>
+            <div>
+              <ol className="list-decimal space-y-7 pl-8 text-2xl leading-snug font-bold tracking-tight">
+                {steps.map((step) => (
+                  <li key={step.title} className="pl-2">
+                    {step.title}
+                    <p className="mt-1 text-base leading-relaxed font-normal tracking-normal">
+                      {step.detail}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+              <a
+                href="#idea"
+                className={buttonClasses(
+                  "primary",
+                  "mt-10 min-h-13 w-full px-8 text-base sm:w-auto",
+                )}
+              >
+                Start discovery
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer className="bg-highlight">
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-4 py-10`}>
+          <span className="text-xl font-bold tracking-tight">discovery studio</span>
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Need help? Ask us a question
+          </Link>
+        </div>
+      </footer>
+    </div>
+  );
+}

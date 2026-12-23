@@ -1,0 +1,21 @@
+/node_modules
+/.next/
+/coverage
+/test-results
+/playwright-report
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+*.pem
+/supabase/.temp
+/supabase/.branches
+
+# Personal receipts
+namecheap-order-*.pdf
+
+# Kept on this computer only
+/docs/
+/brand/
+/.claude/

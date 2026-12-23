@@ -1,0 +1,10 @@
+.next
+package-lock.json
+next-env.d.ts
+src/lib/supabase/database.types.ts
+supabase/config.jsonc
+docs/prd
+brand
+*.pdf
+AGENTS.md
+.claude
