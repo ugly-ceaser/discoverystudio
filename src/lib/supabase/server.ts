@@ -7,8 +7,9 @@ import type { Database } from "./database.types";
 
 /** Acts as the signed-in user, so row level security applies. */
 export async function createClient() {
-  const env = publicEnv();
+  // Read cookies first: it marks the page as per-visitor, so the build never tries to pre-render it.
   const store = await cookies();
+  const env = publicEnv();
   return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,

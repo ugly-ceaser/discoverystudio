@@ -18,6 +18,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Build without any settings
+        run: npm run build
       - run: npx supabase start
       - name: Use the local services
         run: |
