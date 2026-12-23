@@ -10,7 +10,7 @@ create function public.probe_fn() returns int language sql as 'select 1';
 select ok(not has_table_privilege('anon', 'public.probe', 'select'), 'anon cannot read a new table');
 select ok(not has_table_privilege('authenticated', 'public.probe', 'select'), 'users cannot read a new table');
 select ok(not has_table_privilege('authenticated', 'public.probe', 'insert'), 'users cannot write a new table');
-select ok(has_table_privilege('service_role', 'public.probe', 'select'), 'the server can read a new table');
+select ok(not has_table_privilege('service_role', 'public.probe', 'select'), 'the server cannot read a new table until granted');
 select ok(not has_function_privilege('anon', 'public.probe_fn()', 'execute'), 'anon cannot call a new function');
 select ok(not has_function_privilege('authenticated', 'public.probe_fn()', 'execute'), 'users cannot call a new function');
 select ok(not has_schema_privilege('authenticated', 'private', 'usage'), 'the private schema is closed');
