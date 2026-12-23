@@ -23,6 +23,7 @@ test("a visitor starts discovery with one private link", async ({ page, browser 
   // Opening the link, as a mail scanner does, must not use it up.
   await page.goto(path);
   await page.goto(path);
+  await expect(page.getByRole("heading", { name: "What we’ll cover" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Continue" }).first().click();
   await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
@@ -31,7 +32,6 @@ test("a visitor starts discovery with one private link", async ({ page, browser 
 
   // Used link: fine for the person signed in, useless to anyone else.
   await page.goto(path);
-  await page.getByRole("button", { name: "Continue" }).last().click();
   await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
   const stranger = await browser.newPage();
   await stranger.goto(path);
@@ -78,4 +78,26 @@ test("a question reaches the team, with the visitor as the reply address", async
   expect(messages[0].To[0].Address).toBe(process.env.TEAM_EMAIL);
   // Visitors only hear from us if a person replies.
   expect(await mailTo(email)).toHaveLength(0);
+});
+
+test("buttons show that they are working, and a second click does nothing", async ({ page }) => {
+  const email = newEmail();
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await start(page, email);
+  const sending = page.getByRole("button", { name: "Sending your link…" });
+  await expect(sending).toHaveAttribute("aria-busy", "true");
+  await expect(sending).toBeFocused();
+  await sending.press("Enter");
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  expect(await mailTo(email)).toHaveLength(1);
+
+  await page.goto(linkIn((await mailTo(email))[0]!));
+  await page.getByRole("button", { name: "Continue" }).first().click();
+  const opening = page.getByRole("button", { name: "Opening your project…" }).first();
+  await expect(opening).toHaveAttribute("aria-busy", "true");
+  await opening.press("Enter");
+  await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
 });

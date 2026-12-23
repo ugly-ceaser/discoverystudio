@@ -141,7 +141,7 @@ export function SetupForm({
       ) : null}
 
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button type="submit" aria-disabled={pending}>
+        <Button type="submit" pending={pending}>
           {pending ? "Saving…" : editing ? "Save changes" : "Save and continue"}
         </Button>
         {editing ? (

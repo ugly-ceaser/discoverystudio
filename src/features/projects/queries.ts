@@ -32,6 +32,13 @@ export async function getProject(supabase: Client, id: string) {
   return { ...project, idea: discovery_starts.idea };
 }
 
+/** The project opened from one emailed link, if this person owns it. */
+export async function projectFromStart(supabase: Client, start: string) {
+  if (!z.uuid().safeParse(start).success) return null;
+  const { data } = await supabase.from("projects").select("id").eq("start_id", start).maybeSingle();
+  return data?.id ?? null;
+}
+
 /** Where a returning person carries on: straight into their only project, or the list. */
 export async function resumePath(supabase: Client) {
   const { data } = await supabase.from("projects").select("id").limit(2);

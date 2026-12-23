@@ -7,6 +7,7 @@ import { checkForm, emailField, type FieldErrors } from "@/lib/form";
 import { log } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/server/auth";
+import { rememberVisit } from "@/server/visit";
 import { visitorHash } from "@/server/visitor";
 import { startSchema, type Start } from "./schema";
 import { openProject, requestSignIn, requestStart, resendLink } from "./service";
@@ -64,6 +65,7 @@ export async function openLink(form: FormData) {
     if (user) redirect(await resumePath(user.supabase));
     redirect(start ? `/start/confirm?start=${start}` : "/start/confirm");
   }
+  await rememberVisit();
   const project = start ? await openProject(start, data.user) : null;
   redirect(project ? `/projects/${project}` : await resumePath(supabase));
 }

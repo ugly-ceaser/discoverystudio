@@ -14,7 +14,7 @@ const problems = {
 };
 
 /** Asks for the idea, then the email, in one place. Then emails a private link. */
-export function StartForm() {
+export function StartForm({ label = "What do you want to build?" }: { label?: string }) {
   const [idea, setIdea] = useState("");
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -97,7 +97,7 @@ export function StartForm() {
       className={`${card} focus-within:outline-pine focus-within:outline-3 focus-within:outline-offset-4`}
     >
       <label htmlFor="idea" className={cn("block px-3 pt-2 font-semibold", askEmail && "sr-only")}>
-        What do you want to build?
+        {label}
       </label>
       <textarea
         ref={ideaInput}
@@ -171,7 +171,7 @@ export function StartForm() {
         <Button
           type="submit"
           disabled={askEmail && !consent}
-          aria-disabled={pending}
+          pending={pending}
           className="min-h-13 w-full shrink-0 px-7 text-base sm:w-auto"
         >
           {pending ? "Sending your link…" : askEmail ? "Email my link" : "Start with this idea"}

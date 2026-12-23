@@ -71,7 +71,7 @@ export function EnquiryForm() {
       <div>
         <Button
           type="submit"
-          aria-disabled={pending}
+          pending={pending}
           className="min-h-13 w-full px-8 text-base sm:w-auto"
         >
           {pending ? "Sending…" : "Send question"}

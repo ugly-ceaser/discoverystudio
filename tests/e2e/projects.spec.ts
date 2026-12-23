@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import {
   asNewVisitor,
+  linkIn,
   mailTo,
   newEmail,
   openNewestLink,
@@ -133,5 +134,40 @@ test("signing out closes the project on that device", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
   await expect(page).toHaveURL("/");
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: "Continue your project" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+});
+
+test("pages know new, signed-in and returning visitors apart", async ({ page }) => {
+  const email = newEmail();
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "New here?" })).toBeVisible();
+  await openProject(page, email);
+  await page.getByLabel("Project name").fill("Clinic booking");
+  await page.getByRole("button", next).click();
+  await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
+
+  // Signed in: the home page offers the next step, and still takes new ideas.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByText("Clinic booking is saved.")).toBeVisible();
+  await expect(page.getByLabel("Have another idea?")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("link", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
+
+  // Signed out on the same browser: greeted, but nothing private is shown.
+  await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("Clinic booking")).toHaveCount(0);
+  await page.getByRole("link", { name: "Continue your project" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "New here?" })).toHaveCount(0);
+
+  // A sign-in link skips the introduction they have already read.
+  await requestSignIn(page, email);
+  await page.goto(linkIn((await mailTo(email))[0]!));
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What we’ll cover" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

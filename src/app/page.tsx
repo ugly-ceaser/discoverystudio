@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { buttonClasses } from "@/components/ui/button";
+import { LinkHint } from "@/components/ui/link-hint";
+import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { DawnCanvas } from "@/features/landing/dawn-canvas";
 import { EvidenceDemo } from "@/features/landing/evidence-demo";
 import { StartForm } from "@/features/start/start-form";
+import { getVisit } from "@/server/visit";
 
 export const metadata: Metadata = {
   title: { absolute: "Discovery Studio: get the product in your head clearly written down" },
@@ -20,7 +22,27 @@ const steps = [
   { title: "Get your PRD", detail: "We email the PDF as soon as it’s ready." },
 ];
 
-export default function HomePage() {
+const headerLinks = {
+  new: { href: "/sign-in", label: "Sign in" },
+  returning: { href: "/sign-in", label: "Continue your project" },
+  active: { href: "/projects", label: "Your projects" },
+};
+
+/** What a signed-in client does next. */
+function nextStep(project: { name: string | null; steps_done: number }) {
+  const name = project.name ?? "Your idea";
+  const steps = ["name your project", "tell us what you’re building", "tell us about you"];
+  const next = steps[project.steps_done];
+  return next
+    ? { message: `${name} is saved. Next, ${next}.`, action: "Continue" }
+    : { message: `${name} is set up, and everything is saved.`, action: "Open your project" };
+}
+
+export default async function HomePage() {
+  const visit = await getVisit();
+  const link = headerLinks[visit.kind];
+  const project = visit.kind === "active" ? visit.project : null;
+  const next = project && nextStep(project);
   return (
     <div className="three-colors">
       <main>
@@ -29,10 +51,11 @@ export default function HomePage() {
           <div className={`${wrap} on-pine flex items-center justify-between gap-4 py-6`}>
             <Logo reversed />
             <Link
-              href="/sign-in"
-              className="inline-flex min-h-11 items-center font-semibold text-white underline-offset-4 hover:underline"
+              href={link.href}
+              className="relative inline-flex min-h-11 items-center font-semibold text-white underline-offset-4 hover:underline"
             >
-              Sign in
+              {link.label}
+              <LinkHint />
             </Link>
           </div>
           <div
@@ -42,22 +65,42 @@ export default function HomePage() {
               data-sky
               className="focus-in mb-24 text-white sm:mb-[clamp(3.5rem,30svh-8rem,10rem)]"
             >
-              <h1 className="text-[clamp(2.25rem,10.5vw,3.75rem)] leading-[1.06] tracking-[-0.04em] text-white sm:text-[clamp(2.75rem,min(7vw,11.5svh),5.75rem)]">
-                The product in your head, <span className="lg:block">clearly written down</span>
-              </h1>
-              <p className="mt-6 text-[1.75rem] leading-tight font-bold tracking-[-0.02em] sm:text-[clamp(1.75rem,4.8svh,2.75rem)]">
-                Your finished PRD for <span className="text-highlight">$8</span>
-              </p>
-              <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-balance sm:max-w-none">
-                <span className="sm:block">
-                  Answer simple questions, approve every requirement,{" "}
-                </span>
-                <span className="sm:block">
-                  and get your product requirements document by email.
-                </span>
-              </p>
+              {project && next ? (
+                <>
+                  <h1 className="text-[clamp(2.5rem,12vw,3.75rem)] leading-[1.06] tracking-[-0.04em] text-white sm:text-[clamp(2.75rem,min(7vw,11.5svh),5.75rem)]">
+                    Welcome back
+                  </h1>
+                  <p className="mx-auto mt-5 max-w-xl text-xl leading-relaxed text-balance break-words">
+                    {next.message}
+                  </p>
+                  <ButtonLink
+                    href={`/projects/${project.id}`}
+                    variant="secondary"
+                    className="mt-8 min-h-14 border-white px-10 text-lg"
+                  >
+                    {next.action}
+                  </ButtonLink>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-[clamp(2.25rem,10.5vw,3.75rem)] leading-[1.06] tracking-[-0.04em] text-white sm:text-[clamp(2.75rem,min(7vw,11.5svh),5.75rem)]">
+                    The product in your head, <span className="lg:block">clearly written down</span>
+                  </h1>
+                  <p className="mt-6 text-[1.75rem] leading-tight font-bold tracking-[-0.02em] sm:text-[clamp(1.75rem,4.8svh,2.75rem)]">
+                    Your finished PRD for <span className="text-highlight">$8</span>
+                  </p>
+                  <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-balance sm:max-w-none">
+                    <span className="sm:block">
+                      Answer simple questions, approve every requirement,{" "}
+                    </span>
+                    <span className="sm:block">
+                      and get your product requirements document by email.
+                    </span>
+                  </p>
+                </>
+              )}
             </div>
-            <StartForm />
+            <StartForm label={project ? "Have another idea?" : undefined} />
           </div>
         </section>
 

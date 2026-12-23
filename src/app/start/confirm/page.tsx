@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { MessagePage } from "@/components/errors/message-page";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { DiscoveryWelcome } from "@/features/discovery/welcome";
+import { projectFromStart } from "@/features/projects/queries";
 import { openLink, sendNewLink } from "@/features/start/actions";
+import { currentUser } from "@/server/auth";
 
 export const metadata: Metadata = {
   title: "Open your private link",
@@ -17,8 +21,14 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/start/co
     typeof start === "string" ? <input type="hidden" name="start" value={start} /> : null;
 
   if (typeof token === "string") {
+    // Already signed in and already opened: nothing left to confirm.
+    const user = typeof start === "string" ? await currentUser() : null;
+    const project = user && (await projectFromStart(user.supabase, start as string));
+    if (project) redirect(`/projects/${project}`);
     return (
       <DiscoveryWelcome
+        // Sign-in links carry no idea: these clients have seen the introduction.
+        returning={!startField}
         action={openLink}
         fields={
           <>
@@ -59,7 +69,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/start/co
         startField ? (
           <form action={sendNewLink}>
             {startField}
-            <Button type="submit">Email me a new link</Button>
+            <SubmitButton pendingLabel="Sending your link…">Email me a new link</SubmitButton>
           </form>
         ) : (
           <ButtonLink href="/sign-in">Get a new link</ButtonLink>

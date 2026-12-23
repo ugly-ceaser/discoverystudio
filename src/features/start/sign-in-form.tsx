@@ -10,7 +10,7 @@ const problems = {
   failed: "We couldn’t send your link. Please try again.",
 };
 
-export function SignInForm() {
+export function SignInForm({ returning }: { returning: boolean }) {
   const [email, setEmail] = useState("");
   const [result, setResult] = useState<SignInResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -44,6 +44,9 @@ export function SignInForm() {
           If <strong className="break-words">{result.email}</strong> has a project with us, a
           sign-in link is on its way. It works for 1 hour.
         </p>
+        <p className="mt-3 text-lg leading-relaxed">
+          Nothing after a few minutes? Check your spam folder and the spelling above.
+        </p>
         <button
           type="button"
           onClick={() => setResult(null)}
@@ -57,10 +60,12 @@ export function SignInForm() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1 className="text-4xl leading-tight sm:text-5xl">Continue your project</h1>
+      <h1 className="text-4xl leading-tight sm:text-5xl">
+        {returning ? "Welcome back" : "Continue your project"}
+      </h1>
       <p className="mt-4 mb-8 text-lg leading-relaxed">
-        Enter the email you started with. We’ll send a link that opens your project where you left
-        it. No password needed.
+        Enter the email you started with and we’ll send a link that opens your project where you
+        left it. No password needed.
       </p>
       <Field label="Email" error={result?.status === "invalid" ? result.errors.email : undefined}>
         {(props) => (
@@ -77,7 +82,7 @@ export function SignInForm() {
       </Field>
       <Button
         type="submit"
-        aria-disabled={pending}
+        pending={pending}
         className="mt-5 min-h-13 w-full px-8 text-base sm:w-auto"
       >
         {pending ? "Sending…" : "Email my sign-in link"}
