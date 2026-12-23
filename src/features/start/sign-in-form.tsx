@@ -10,7 +10,13 @@ const problems = {
   failed: "We couldn’t send your link. Please try again.",
 };
 
-export function SignInForm({ returning }: { returning: boolean }) {
+export function SignInForm({
+  title,
+  message = "Enter the email you started with and we’ll send a link that opens your project where you left it. No password needed.",
+}: {
+  title: string;
+  message?: string;
+}) {
   const [email, setEmail] = useState("");
   const [result, setResult] = useState<SignInResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -60,13 +66,8 @@ export function SignInForm({ returning }: { returning: boolean }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1 className="text-4xl leading-tight sm:text-5xl">
-        {returning ? "Welcome back" : "Continue your project"}
-      </h1>
-      <p className="mt-4 mb-8 text-lg leading-relaxed">
-        Enter the email you started with and we’ll send a link that opens your project where you
-        left it. No password needed.
-      </p>
+      <h1 className="text-4xl leading-tight sm:text-5xl">{title}</h1>
+      <p className="mt-4 mb-8 text-lg leading-relaxed">{message}</p>
       <Field label="Email" error={result?.status === "invalid" ? result.errors.email : undefined}>
         {(props) => (
           <Input

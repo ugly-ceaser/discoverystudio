@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AnswerArt, EnvelopeArt, PrioritiesArt, ScreenArt } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DawnCanvas } from "@/features/landing/dawn-canvas";
@@ -6,6 +7,9 @@ import { cn } from "@/lib/utils";
 import { topicGroups } from "./topics";
 
 const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
+
+const art = [AnswerArt, ScreenArt, PrioritiesArt];
+const groups = topicGroups.map((group, index) => ({ ...group, Art: art[index]! }));
 
 /** Opens a private link. New clients also see what discovery covers. `fields` are the hidden inputs `action` needs. */
 export function DiscoveryWelcome({
@@ -45,7 +49,13 @@ export function DiscoveryWelcome({
                 Continue
               </SubmitButton>
             </div>
-            <div data-sun aria-hidden className="mt-28 h-4 sm:mt-32" />
+            {returning ? (
+              <div data-sun className="mx-auto mt-24 w-56 sm:w-64">
+                <EnvelopeArt badge="tick" />
+              </div>
+            ) : (
+              <div data-sun aria-hidden className="mt-28 h-4 sm:mt-32" />
+            )}
           </div>
         </section>
 
@@ -55,13 +65,16 @@ export function DiscoveryWelcome({
               <h2 className="max-w-3xl text-4xl leading-tight sm:text-5xl">
                 What we’ll cover, and what we hope to find
               </h2>
-              {topicGroups.map((group) => (
+              {groups.map((group) => (
                 <section
                   key={group.title}
                   className="border-pine mt-14 border-t-2 pt-6 sm:mt-20 lg:grid lg:grid-cols-[1fr_2.6fr] lg:gap-12"
                 >
-                  <h3 className="text-xl lg:sticky lg:top-8 lg:self-start">{group.title}</h3>
-                  <ul className="divide-pine/20 mt-4 divide-y lg:mt-0">
+                  <div className="flex items-center gap-5 lg:sticky lg:top-8 lg:block lg:self-start">
+                    <group.Art className="size-20 shrink-0 lg:size-36" />
+                    <h3 className="text-2xl lg:mt-5">{group.title}</h3>
+                  </div>
+                  <ul className="divide-pine/20 mt-8 divide-y lg:mt-0">
                     {group.topics.map((topic) => (
                       <li
                         key={topic.key}

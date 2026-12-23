@@ -4,6 +4,10 @@ import { expect, test } from "@playwright/test";
 for (const path of [
   "/",
   "/start/confirm?token=preview",
+  "/start/confirm",
+  "/start/confirm?start=00000000-0000-4000-8000-000000000000",
+  "/start/confirm?start=00000000-0000-4000-8000-000000000000&token=preview",
+  "/start/confirm?start=00000000-0000-4000-8000-000000000000&result=sent",
   "/sign-in",
   "/consent",
   "/styleguide",

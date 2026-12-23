@@ -171,3 +171,19 @@ test("pages know new, signed-in and returning visitors apart", async ({ page }) 
   await expect(page.getByRole("heading", { name: "What we’ll cover" })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("an incomplete link still gets a client back in", async ({ page, browser }) => {
+  const email = newEmail();
+  await openProject(page, email);
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await asNewVisitor(other);
+  await other.goto("/start/confirm");
+  await expect(other.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await other.getByLabel("Email").fill(email);
+  await other.getByRole("button", { name: "Email my sign-in link" }).click();
+  await expect(other.getByRole("heading", { name: "Check your email" })).toBeFocused();
+  await openNewestLink(other, email);
+  await expect(other.getByRole("heading", { name: "Name your project" })).toBeVisible();
+  await context.close();
+});

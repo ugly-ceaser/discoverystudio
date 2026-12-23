@@ -134,6 +134,15 @@
     .write-in {
       animation: write 900ms cubic-bezier(0.65, 0, 0.35, 1) var(--at, 0ms) backwards;
     }
+    /* The hour runs out once, then the clock stops. */
+    .clock-hand {
+      animation: spin 2.4s cubic-bezier(0.65, 0, 0.35, 1) 500ms;
+      transform-origin: 276px 226px;
+    }
+    .tick-in {
+      stroke-dasharray: 1;
+      animation: tick 500ms ease-out 900ms backwards;
+    }
     .spinner {
       animation: spin 700ms linear infinite;
     }
