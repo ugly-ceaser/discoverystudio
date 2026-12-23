@@ -20,6 +20,9 @@ jobs:
       - run: npm ci
       - name: Build without any settings
         run: npm run build
+      # Linux lends these ports to downloads, which can stop the database from starting.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55420-55429
       - run: npx supabase start
       - name: Use the local services
         run: |
@@ -45,6 +48,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Linux lends these ports to downloads, which can stop the database from starting.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55420-55429
       - run: npx supabase db start
       - run: npm run db:lint
       - run: npm run db:test
