@@ -9,7 +9,10 @@ const nextConfig: NextConfig = {
   // It loads its own data files, so it cannot be bundled.
   serverExternalPackages: ["fontkit"],
   // The PDF reads its fonts from disk, which the build cannot see.
-  outputFileTracingIncludes: { "/projects/*/document{,/**}": ["src/assets/fonts/*"] },
+  outputFileTracingIncludes: {
+    "/projects/*/document{,/**}": ["src/assets/fonts/*"],
+    "/api/paystack": ["src/assets/fonts/*"],
+  },
   async headers() {
     return [
       {

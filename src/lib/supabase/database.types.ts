@@ -155,6 +155,20 @@ isOneToOne: false
       referencedColumns: ["project_id"]
     }
                   ]
+                },"dollar_rates": {
+                  Row: {
+                    "fetched_at": string,"naira": number,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "fetched_at": string,"naira": number,"source": string
+                  }
+                  Update: {
+                    "fetched_at"?: string,"naira"?: number,"source"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"enquiries": {
                   Row: {
                     "created_at": string,"email": string,"id": string,"ip_hash": string,"message": string,"name": string,"sent_at": string | null
@@ -218,6 +232,32 @@ isOneToOne: false
       columns: ["replaces_id"]
 isOneToOne: false
       referencedRelation: "findings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount": number,"checkout_url": string | null,"created_at": string,"currency": string,"document_id": string | null,"email_tried_at": string | null,"emailed_at": string | null,"id": string,"live": boolean,"paid_at": string | null,"project_id": string | null,"provider_id": string | null,"rate": number,"reference": string,"status": string,"usd_cents": number,"user_id": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"document_id"?: string | null,"email_tried_at"?: string | null,"emailed_at"?: string | null,"id"?: string,"live": boolean,"paid_at"?: string | null,"project_id"?: string | null,"provider_id"?: string | null,"rate": number,"reference": string,"status"?: string,"usd_cents": number,"user_id"?: string | null,"version": number
+                  }
+                  Update: {
+                    "amount"?: number,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"document_id"?: string | null,"email_tried_at"?: string | null,"emailed_at"?: string | null,"id"?: string,"live"?: boolean,"paid_at"?: string | null,"project_id"?: string | null,"provider_id"?: string | null,"rate"?: number,"reference"?: string,"status"?: string,"usd_cents"?: number,"user_id"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
       referencedColumns: ["id"]
     }
                   ]
@@ -429,6 +469,9 @@ isOneToOne: false
 "ask_interview_question":
 { Args: { "p_next": Json,"p_project": string }; Returns: undefined
                            },
+"claim_delivery":
+{ Args: { "p_reference": string }; Returns: boolean
+                           },
 "claim_turn":
 { Args: { "p_project": string,"p_user": string }; Returns: string
                            },
@@ -441,8 +484,14 @@ isOneToOne: false
 "decide_suggestions":
 { Args: { "p_decision": string,"p_project": string,"p_suggestions": (string)[],"p_user": string,"p_words"?: string }; Returns: string
                            },
+"fail_payment":
+{ Args: { "p_reference": string }; Returns: undefined
+                           },
 "finish_check":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_user": string }; Returns: string
+                           },
+"finish_delivery":
+{ Args: { "p_reference": string,"p_sent": boolean }; Returns: undefined
                            },
 "finish_turn":
 { Args: { "p_items": Json,"p_next"?: Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
@@ -477,6 +526,9 @@ isOneToOne: false
 "revise_response":
 { Args: { "p_chosen"?: (string)[],"p_items": Json,"p_key": string,"p_kind": string,"p_project": string,"p_question": string,"p_replaces"?: string,"p_text"?: string,"p_user": string }; Returns: string
                            },
+"save_checkout":
+{ Args: { "p_reference": string,"p_url": string }; Returns: undefined
+                           },
 "save_interview_items":
 { Args: { "p_items": Json,"p_project": string }; Returns: undefined
                            },
@@ -489,11 +541,17 @@ isOneToOne: false
 "settle_item":
 { Args: { "p_item": string,"p_project": string }; Returns: undefined
                            },
+"settle_payment":
+{ Args: { "p_amount": number,"p_currency": string,"p_live": boolean,"p_paid_at": string,"p_provider_id": string,"p_reference": string }; Returns: string
+                           },
 "settle_turn":
 { Args: { "p_items": Json,"p_learned": Json,"p_next"?: Json,"p_project": string,"p_response": string,"p_user": string,"p_version": number }; Returns: string
                            },
 "start_interview":
 { Args: { "p_limits": Json,"p_next": Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"start_payment":
+{ Args: { "p_amount": number,"p_live": boolean,"p_project": string,"p_rate": number,"p_reference": string,"p_usd_cents": number,"p_user": string,"p_version": number }; Returns: string
                            },
 "steer_interview":
 { Args: { "p_action": string,"p_items"?: Json,"p_next"?: Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string

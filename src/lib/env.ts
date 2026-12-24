@@ -60,11 +60,27 @@ export function openAiKey() {
   return process.env.OPENAI_API_KEY?.trim() || null;
 }
 
+const paymentSchema = z.object({
+  PAYSTACK_SECRET_KEY: z.string().regex(/^sk_(test|live)_/, "must start with sk_test_ or sk_live_"),
+  PAYSTACK_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
+  // Only the browser tests change these.
+  PAYSTACK_BASE_URL: z.url().default("https://api.paystack.co"),
+  RATES_URL: z.url().default("https://open.er-api.com/v6/latest/USD"),
+});
+
+export function paymentEnv() {
+  if (typeof window !== "undefined") throw new Error("paymentEnv() must never run in the browser");
+  return parse(paymentSchema, process.env, "payment");
+}
+
+/** Whether payments move real money. */
+export const liveMode = () => paymentEnv().PAYSTACK_SECRET_KEY.startsWith("sk_live_");
+
 /**
- * Whether PDFs can be downloaded without paying, to try them out. Only on the dev site
- * and on a developer's computer. Anything unknown counts as the real site.
+ * Whether anybody can pay. A test key on the real site would give documents away, so
+ * there it counts as no key.
  */
-export function freePdf() {
-  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "preview";
-  return /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(publicEnv().NEXT_PUBLIC_APP_URL);
+export function paymentsOn() {
+  if (!process.env.PAYSTACK_SECRET_KEY) return false;
+  return process.env.VERCEL_ENV !== "production" || liveMode();
 }

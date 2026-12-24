@@ -6,6 +6,9 @@ import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Your document" };
 
+// Emails a paid document again after a failure, which includes making the PDF.
+export const maxDuration = 60;
+
 export default async function DocumentPage({
   params,
   searchParams,
@@ -13,11 +16,12 @@ export default async function DocumentPage({
   const user = await requireUser();
   const project = await getProject(user.supabase, (await params).id);
   if (!project) notFound();
-  const { version } = await searchParams;
+  const { version, payment } = await searchParams;
   return (
     <DocumentScreen
       project={project}
       user={user}
+      returned={payment === "open"}
       asked={typeof version === "string" ? version : undefined}
     />
   );

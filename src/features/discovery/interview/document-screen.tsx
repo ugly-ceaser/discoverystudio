@@ -3,7 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import type { getProject } from "@/features/projects/queries";
 import { longDate } from "@/lib/date";
-import { freePdf } from "@/lib/env";
+import { after } from "next/server";
+import { PayPanel } from "@/features/payment/pay-panel";
+import { deliver, paymentsFor } from "@/features/payment/service";
+import { paymentsOn } from "@/lib/env";
+import { getPrice, PRICE_USD } from "@/server/pay/price";
 import type { requireUser } from "@/server/auth";
 import { ApproveDocument } from "./document-parts";
 import { assembleDocument, getSavedDocument, isCurrent, listDocuments } from "./document-queries";
@@ -11,6 +15,12 @@ import { contentsOf } from "./document";
 import { canMakePdf } from "./document-pdf";
 import { DocumentSheet } from "./document-sheet";
 import { getInterview } from "./queries";
+
+const naira = new Intl.NumberFormat("en-NG", {
+  style: "currency",
+  currency: "NGN",
+  maximumFractionDigits: 0,
+});
 
 type User = Awaited<ReturnType<typeof requireUser>>;
 type Project = NonNullable<Awaited<ReturnType<typeof getProject>>>;
@@ -20,11 +30,14 @@ export async function DocumentScreen({
   project,
   user,
   asked,
+  returned = false,
 }: {
   project: Project;
   user: User;
   /** The version in the address, if there is one. */
   asked?: string;
+  /** Back from Paystack, without a confirmed payment. */
+  returned?: boolean;
 }) {
   const home = `/projects/${project.id}`;
   const [interview, versions] = await Promise.all([
@@ -49,16 +62,27 @@ export async function DocumentScreen({
 
   const content = show?.content ?? now!.content;
   const undecided = content.open.some(({ why }) => why === "waiting" || why === "not_prepared");
-  const cannotPrint = "We can’t make a PDF yet in the alphabet you wrote in.";
-  const sample =
-    show && freePdf() && canMakePdf(show.content) ? (
-      // A plain link, because this is a file and not a page.
-      <a
-        href={`${home}/document/pdf?version=${show.version}`}
-        className={buttonClasses("primary", "mt-4 min-h-13 w-full px-8 text-base")}
-      >
-        Download the PDF (test site only)
-      </a>
+  const payments = show && paymentsOn() ? await paymentsFor(project.id, show.version) : [];
+  const paid = payments.find(({ status }) => status === "paid");
+  // The email failed, or nobody was there to send it.
+  if (paid && !paid.emailed_at) after(() => deliver(paid.reference));
+  const printable = show !== null && canMakePdf(show.content);
+  const price = show && current && !paid && printable && paymentsOn() ? await getPrice() : null;
+  const download =
+    show && paid ? (
+      <>
+        {/* A plain link, because this is a file and not a page. */}
+        <a
+          href={`${home}/document/pdf?version=${show.version}`}
+          className={buttonClasses("primary", "mt-5 min-h-13 w-full px-8 text-base")}
+        >
+          Download the PDF
+        </a>
+        <p className="text-muted mt-3 leading-relaxed">
+          You’ve paid for this version. We {paid.emailed_at ? "sent" : "are sending"} it to{" "}
+          <span className="break-words">{user.email}</span> too.
+        </p>
+      </>
     ) : null;
   const others = versions.filter(({ version }) => version !== show?.version);
   return (
@@ -87,10 +111,30 @@ export async function DocumentScreen({
                 Approved by you
               </h2>
               <p className="mt-3 leading-relaxed">
-                You approved version {show.version} on {longDate(show.approved_at)}. Next comes the
-                PDF, for $8. {canMakePdf(show.content) ? "You can’t pay for it yet." : cannotPrint}
+                You approved version {show.version} on {longDate(show.approved_at)}.
+                {paid
+                  ? ""
+                  : printable
+                    ? " Now you can get it as a PDF, for the people who will build it."
+                    : " We can’t make a PDF yet in the alphabet you wrote in, so you can’t pay for one."}
               </p>
-              {sample}
+              {price ? (
+                <PayPanel
+                  project={project.id}
+                  version={show.version}
+                  amount={price.amount}
+                  dollars={`$${PRICE_USD}`}
+                  naira={naira.format(price.amount / 100)}
+                  returned={returned}
+                />
+              ) : !paid && printable ? (
+                <p className="bg-clay-wash mt-4 rounded-md px-5 py-4 leading-relaxed">
+                  {paymentsOn()
+                    ? "We can’t work out today’s price in naira. Please come back in a while."
+                    : "You can’t pay for it yet."}
+                </p>
+              ) : null}
+              {download}
             </>
           ) : show ? (
             <>
@@ -100,7 +144,7 @@ export async function DocumentScreen({
               <p className="mt-3 leading-relaxed">
                 You approved this on {longDate(show.approved_at)}. Your project has changed since.
               </p>
-              {sample}
+              {download}
               <ButtonLink
                 href={now ? `${home}/document` : `${home}/review`}
                 className="mt-4 min-h-13 w-full px-8 text-base"
@@ -136,7 +180,7 @@ export async function DocumentScreen({
                 fingerprint={now!.fingerprint}
               />
               <p className="text-muted mt-4 leading-relaxed">
-                Approving is free. You can then get it as a PDF for $8, once that part is ready.
+                Approving is free. You can then get it as a PDF for ${PRICE_USD}.
               </p>
             </>
           )}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { freePdf, publicEnv, serverEnv } from "./env";
+import { paymentsOn, publicEnv, serverEnv } from "./env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -24,19 +24,19 @@ describe("environment", () => {
   });
 });
 
-describe("freePdf", () => {
+describe("paymentsOn", () => {
   it.each([
-    ["production", "https://discoverystudio.store", false],
-    ["production", "http://localhost:3000", false],
-    ["preview", "https://discoverystudio-dev.vercel.app", true],
-    ["", "https://discoverystudio.store", false],
-    ["", "http://localhost.evil.com", false],
-    ["", "http://localhost:3000", true],
-  ])("on %s at %s is %s", (vercel, url, free) => {
+    ["production", "sk_live_x", true],
+    // Otherwise a test card would get the document on the real site.
+    ["production", "sk_test_x", false],
+    ["production", "", false],
+    ["preview", "sk_test_x", true],
+    ["", "sk_test_x", true],
+    ["", "", false],
+  ])("on %s with %s is %s", (vercel, key, on) => {
     vi.stubEnv("VERCEL_ENV", vercel);
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", url);
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:1");
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "x");
-    expect(freePdf()).toBe(free);
+    vi.stubEnv("PAYSTACK_SECRET_KEY", key);
+    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "whsec_x");
+    expect(paymentsOn()).toBe(on);
   });
 });

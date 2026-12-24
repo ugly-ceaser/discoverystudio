@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   workers: 4,
+  // All clients share one server here, and making a PDF keeps it busy for a moment.
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL: `http://localhost:${port}`, channel: "chrome" },
   projects: [
@@ -23,11 +25,23 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: `node tests/e2e/fake-paystack.mjs ${port + 2} http://localhost:${port}`,
+      url: `http://127.0.0.1:${port + 2}`,
+      reuseExistingServer: false,
+    },
+    {
       command: `npm run start -- --port ${port}`,
       url: `http://localhost:${port}`,
       reuseExistingServer: false,
-      // These win over .env.local, so tests never reach the real OpenAI.
-      env: { OPENAI_API_KEY: "test", OPENAI_BASE_URL: `http://127.0.0.1:${port + 1}/v1` },
+      // These win over .env.local, so tests never reach the real OpenAI or Paystack.
+      env: {
+        OPENAI_API_KEY: "test",
+        OPENAI_BASE_URL: `http://127.0.0.1:${port + 1}/v1`,
+        PAYSTACK_SECRET_KEY: "sk_test_e2e",
+        PAYSTACK_WEBHOOK_SECRET: "whsec_e2e",
+        PAYSTACK_BASE_URL: `http://127.0.0.1:${port + 2}`,
+        RATES_URL: `http://127.0.0.1:${port + 2}/rates`,
+      },
     },
   ],
 });

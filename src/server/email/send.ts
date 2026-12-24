@@ -28,7 +28,11 @@ export async function sendEmail({
   to,
   replyTo,
   ...email
-}: Email & { to: string; replyTo?: { name: string; address: string } }) {
+}: Email & {
+  to: string;
+  replyTo?: { name: string; address: string };
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
+}) {
   try {
     await getTransport().sendMail({ from: emailEnv().SMTP_FROM, to, replyTo, ...email });
   } catch (error) {

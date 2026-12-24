@@ -6,7 +6,14 @@ import { bank } from "../../src/features/discovery/bank";
 // Needs local Supabase (`npm run db:start`), whose test inbox catches the email.
 export const inbox = "http://127.0.0.1:55424/api/v1";
 
-type Message = { ID: string; From: { Name: string }; Subject: string; Text: string; HTML: string };
+type Message = {
+  ID: string;
+  From: { Name: string };
+  Subject: string;
+  Text: string;
+  HTML: string;
+  Attachments: { FileName: string }[];
+};
 
 /** Newest first. */
 export async function mailTo(email: string): Promise<Message[]> {
@@ -99,4 +106,31 @@ export async function startOldDiscovery(page: Page) {
   });
   expect(data).toBe("ok");
   await page.goto(`/projects/${project}/discovery`);
+}
+
+/** Answers the first questions, finishes early and opens the review. */
+export async function openReview(page: Page, idea: string, answers: string[], email = newEmail()) {
+  const button = (name: string) => page.getByRole("button", { name });
+  await asNewVisitor(page);
+  await finishSetup(page, email, idea);
+  await button("Start discovery").click();
+  const heading = page.getByRole("heading", { level: 1 });
+  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  for (const words of answers) {
+    const before = await heading.textContent();
+    await box.fill(words);
+    await button("Save and continue").click();
+    await expect(heading).not.toHaveText(before!);
+    await expect(box).toHaveValue("");
+  }
+  await button("Finish now").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
+  await page.getByRole("link", { name: "Check what we understood" }).click();
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+}
+/** From an approved document to a paid one. */
+export async function payFor(page: Page) {
+  await page.getByRole("button", { name: "Pay $8 and get the PDF" }).click();
+  await page.getByRole("link", { name: "Pay now" }).click();
+  await expect(page.getByRole("link", { name: "Download the PDF" })).toBeVisible();
 }

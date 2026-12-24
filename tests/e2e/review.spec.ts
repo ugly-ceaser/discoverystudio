@@ -1,31 +1,20 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
+import {
+  asNewVisitor,
+  database,
+  finishSetup,
+  newEmail,
+  openedProject,
+  openReview,
+  payFor,
+} from "./helpers";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const topic = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const approval = (page: Page) => page.getByRole("complementary");
 
-/** Answers the first questions, finishes early and opens the review. */
-async function openReview(page: Page, idea: string, answers: string[]) {
-  await asNewVisitor(page);
-  await finishSetup(page, newEmail(), idea);
-  await button(page, "Start discovery").click();
-  const heading = page.getByRole("heading", { level: 1 });
-  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
-  for (const words of answers) {
-    const before = await heading.textContent();
-    await box.fill(words);
-    await button(page, "Save and continue").click();
-    await expect(heading).not.toHaveText(before!);
-    await expect(box).toHaveValue("");
-  }
-  await button(page, "Finish now").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
-  await page.getByRole("link", { name: "Check what we understood" }).click();
-  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
-}
 async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(
@@ -189,8 +178,9 @@ test("the client reads the document, approves it, and keeps every version", asyn
   await expect(sheet).toContainText("Approved 2");
   await expect(approval(page)).toContainText("You approved version 1");
   await expect(button(page, "Approve this document")).toHaveCount(0);
+  await payFor(page);
   const waiting = page.waitForEvent("download");
-  await page.getByRole("link", { name: /^Download the PDF/ }).click();
+  await page.getByRole("link", { name: "Download the PDF" }).click();
   const file = await waiting;
   expect(file.suggestedFilename()).toBe("clinic-booking-prd-v1.pdf");
   const bytes = await readFile(await file.path());
@@ -327,6 +317,9 @@ test("nobody else can open a document", async ({ page, browser }) => {
   expect((await page.request.get(pdf)).status()).toBe(404);
   await button(page, "Approve this document").click();
   await expect(approval(page)).toContainText("You approved version 1");
+  // Nor before it is paid for.
+  expect((await page.request.get(pdf)).status()).toBe(404);
+  await payFor(page);
   expect((await page.request.get(pdf)).status()).toBe(200);
   for (const version of ["2", "0", "x", ""])
     expect((await page.request.get(pdf.replace("=1", `=${version}`))).status()).toBe(404);
