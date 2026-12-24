@@ -221,6 +221,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"project_summaries": {
+                  Row: {
+                    "basis": string,"content": NonNullable<Json>,"project_id": string,"written_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basis": string,"content": NonNullable<Json>,"project_id": string,"written_at"?: string
+                  }
+                  Update: {
+                    "basis"?: string,"content"?: NonNullable<Json>,"project_id"?: string,"written_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_summaries_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"projects": {
                   Row: {
                     "client_role": string | null,"company": string | null,"created_at": string,"id": string,"name": string | null,"owner_id": string,"start_id": string,"steps_done": number,"type": string | null,"updated_at": string

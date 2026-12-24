@@ -74,6 +74,13 @@ const replies = {
       conflicts: first && second ? [{ first, second, problem: "Is it free, or paid?" }] : [],
     };
   },
+  write_summary: ({ project, topics }) => ({
+    intro: `${project.name} in short.`,
+    paragraphs: topics.map(({ topic, facts }) => ({
+      topic,
+      text: `It is about: ${facts.join(" ")}`,
+    })),
+  }),
   check_skip: ({ suggestions }) => ({ supported: suggestions.map(() => true) }),
 };
 

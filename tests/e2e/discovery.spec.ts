@@ -5,6 +5,7 @@ import {
   asNewVisitor,
   finishSetup,
   newEmail,
+  openAnswers,
   openNewestLink,
   requestSignIn,
   startOldDiscovery,
@@ -36,6 +37,7 @@ test("a client answers every question and corrects one", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Answer more questions" })).toHaveCount(0);
+  await openAnswers(page);
   await expect(page.getByText("Answer <b>0</b>")).toBeVisible();
   await expect(page.getByText("Within 3 months")).toBeVisible();
   await page.getByRole("button", { name: "Change" }).first().click();
@@ -94,8 +96,10 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
   await page.getByRole("button", { name: "Finish now" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
+  await openAnswers(page);
   await expect(page.getByText("We run a clinic")).toBeVisible();
   await expect(page.getByText("Answered on the phone")).toBeVisible();
+  await page.getByRole("link", { name: "Back to Clinic booking" }).click();
   await page.getByRole("button", { name: "Answer more questions" }).click();
   // The skipped topic is offered again.
   await expect(page.getByRole("heading", { name: bank[3]!.text })).toBeVisible();
@@ -116,7 +120,7 @@ test("a lost reply does not save an answer twice", async ({ page }) => {
   await expect(page.getByText("We couldn’t save that.")).toBeVisible();
   await page.getByRole("button", save).click();
   await expect(page.getByRole("heading", { name: bank[1]!.text })).toBeVisible();
-  await page.goto(page.url().replace("/discovery", ""));
+  await page.goto(page.url().replace("/discovery", "/answers"));
   await expect(page.getByText("Only once")).toHaveCount(1);
 });
 

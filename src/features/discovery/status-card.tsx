@@ -29,7 +29,7 @@ export function DiscoveryStatus({
       <SubmitButton
         variant={variant}
         pendingLabel="Opening…"
-        className="min-h-13 w-full px-8 text-base sm:w-auto"
+        className="min-h-13 w-full px-8 text-base"
       >
         {label}
       </SubmitButton>
@@ -41,7 +41,7 @@ export function DiscoveryStatus({
     <ButtonLink
       href={`/projects/${project}/review`}
       variant={variant}
-      className="min-h-13 w-full px-8 text-base sm:w-auto"
+      className="min-h-13 w-full px-8 text-base"
     >
       {label}
     </ButtonLink>
@@ -59,7 +59,7 @@ export function DiscoveryStatus({
       action: (
         <ButtonLink
           href={`/projects/${project}/discovery`}
-          className="min-h-13 w-full px-8 text-base sm:w-auto"
+          className="min-h-13 w-full px-8 text-base"
         >
           Continue discovery
         </ButtonLink>
@@ -73,11 +73,11 @@ export function DiscoveryStatus({
     review: {
       title: "Your answers are in",
       text: reviewable
-        ? "Next, check what we understood beside your own words. Change what isn’t right, then approve it."
-        : "Next, we turn them into requirements for you to approve. That part isn’t ready yet. Until then, you can check your answers below.",
+        ? "Next, check what we understood. Change what isn’t right, then approve it."
+        : "Next, we turn them into requirements for you to approve. That part isn’t ready yet. Until then, you can still change your answers.",
       action:
         reviewable || canAnswerMore ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="grid gap-3">
             {reviewable ? toReview("Check what we understood") : null}
             {canAnswerMore ? begin("Answer more questions", "secondary") : null}
           </div>
@@ -85,12 +85,12 @@ export function DiscoveryStatus({
     },
     approved: {
       title: "You approved what we understood",
-      text: "Your product document is put together from it, word for word. Read it as a whole and approve it.",
+      text: "Next, read your product document as a whole and approve it.",
       action: (
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3">
           <ButtonLink
             href={`/projects/${project}/document`}
-            className="min-h-13 w-full px-8 text-base sm:w-auto"
+            className="min-h-13 w-full px-8 text-base"
           >
             Read your document
           </ButtonLink>
@@ -103,16 +103,18 @@ export function DiscoveryStatus({
       "new" | "in_progress" | "paused" | "review" | "approved"
   ];
 
+  // Once every question is behind them, the topics no longer say anything.
+  const underway = ["in_progress", "thinking", "paused"].includes(state ?? "");
   return (
-    <section className="bg-mist rounded-md px-6 py-8 sm:px-8">
-      {topics.length > 0 ? (
-        <div className="mb-6 max-w-md">
+    <section>
+      {underway && topics.length > 0 ? (
+        <div className="mb-6">
           <TopicProgress topics={topics} />
         </div>
       ) : null}
-      <h2 className="text-2xl">{content.title}</h2>
-      <p className="mt-2 max-w-prose leading-relaxed">{content.text}</p>
-      {content.action ? <div className="mt-6">{content.action}</div> : null}
+      <h2 className="text-xl">{content.title}</h2>
+      <p className="mt-2 leading-relaxed">{content.text}</p>
+      {content.action ? <div className="mt-5">{content.action}</div> : null}
     </section>
   );
 }

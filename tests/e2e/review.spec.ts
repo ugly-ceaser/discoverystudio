@@ -227,7 +227,10 @@ test("the client reads the document, approves it, and keeps every version", asyn
   ]);
   await page.goto(`/projects/${project}/document?version=9`);
   await expect(page.getByRole("article")).toHaveCount(0);
+  // The project page leads to the newest version, and from there to the earlier one.
   await page.goto(`/projects/${project}`);
+  await page.getByRole("link", { name: /^Approved document,/ }).click();
+  await expect(sheet).toContainText("We run a hospital");
   await expect(page.getByRole("link", { name: /^Version 1,/ })).toBeVisible();
 });
 

@@ -1,6 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
+import {
+  asNewVisitor,
+  database,
+  finishSetup,
+  newEmail,
+  openAnswers,
+  openedProject,
+} from "./helpers";
 
 // OpenAI is replaced by fake-openai.mjs, which answers projects with [ai] in the idea.
 test.beforeEach(async ({ page }) => {
@@ -80,7 +87,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 5 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 6 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });
@@ -131,6 +138,8 @@ test("a topic left out is shown with the reason, and can come back", async ({ pa
   await answer(page, "It needs no design at all");
   await expect(about(page, "business.why_now")).toBeVisible();
   await button(page, "Pause and leave").click();
+  await expect(page.getByText("We left some topics out.")).toBeVisible();
+  await openAnswers(page);
   await expect(page.getByRole("heading", { name: "Topics we left out" })).toBeVisible();
   const topic = page.getByRole("listitem").filter({ hasText: "You said it needs no design." });
   await expect(topic).toContainText("Design and branding");
@@ -222,4 +231,46 @@ test("a client asks what a question means, and nothing about their answer change
   await button(page, "Ask about this question").click();
   await panel.getByRole("button", { name: "Say it more simply" }).click();
   await expect(panel).toContainText("Explained: Say it more simply");
+});
+
+test("the project page describes the product, without questions or answers", async ({ page }) => {
+  const { project } = await openedProject(page);
+  await answer(page, "We run a clinic");
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await button(page, "Pause and leave").click();
+  const article = page.getByRole("article", { name: "About your product" });
+  await expect(article).toContainText("Clinic booking in short.");
+  await expect(article.getByRole("heading", { name: "Business overview" })).toBeVisible();
+  await expect(article).toContainText("It is about: Understood: We run a clinic");
+  await expect(page.getByText("AI question about")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+
+  // It is written once, and again only when the answers say something else.
+  const written = async () => {
+    const { data } = await database()
+      .from("ai_calls")
+      .select("id")
+      .eq("project_id", project)
+      .eq("purpose", "write_summary");
+    return data!.length;
+  };
+  const before = await written();
+  await page.reload();
+  await expect(article).toContainText("Clinic booking in short.");
+  expect(await written()).toBe(before);
+  await openAnswers(page);
+  await page.getByRole("link", { name: "Change" }).first().click();
+  await page.getByRole("textbox").fill("We run a hospital");
+  await button(page, "Save changes").click();
+  await expect(
+    about(page, "business.why_now").or(page.getByText("We run a hospital")),
+  ).toBeVisible();
+  await page.goto(`/projects/${project}`);
+  await expect(article).toContainText("We run a hospital");
+  await expect(article).not.toContainText("We run a clinic");
 });

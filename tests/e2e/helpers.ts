@@ -70,6 +70,12 @@ export async function finishSetup(page: Page, email: string, idea?: string) {
   await expect(page.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
 }
 
+/** From the project page to everything the client said. */
+export async function openAnswers(page: Page) {
+  await page.getByRole("link", { name: "Your answers and details" }).click();
+  await expect(page.getByRole("heading", { name: "Your answers and details" })).toBeVisible();
+}
+
 export const database = () =>
   createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
 

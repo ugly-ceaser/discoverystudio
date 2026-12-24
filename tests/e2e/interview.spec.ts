@@ -6,7 +6,14 @@ import {
   preparedQuestion,
   type Interview,
 } from "../../src/features/discovery/interview/engine";
-import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
+import {
+  asNewVisitor,
+  database,
+  finishSetup,
+  newEmail,
+  openAnswers,
+  openedProject,
+} from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await asNewVisitor(page);
@@ -71,6 +78,8 @@ test("a client answers with suggestions, words or both, to the end", async ({ pa
   }
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
   await expect(button(page, "Answer more questions")).toHaveCount(0);
+  await expectAccessible(page);
+  await openAnswers(page);
   await expect(page.getByText("Words <b>1</b>", { exact: true })).toBeVisible();
   const [one, two] = questions[0]!.suggestions;
   await expect(page.getByText(`You chose: ${one}; ${two}`)).toBeVisible();
@@ -92,6 +101,7 @@ test("not sure, doesn't apply and skipped stay different", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
 
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
+  await openAnswers(page);
   const answer = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   await expect(answer(questions[0]!.text)).toContainText("You weren’t sure");
   await expect(answer(questions[0]!.text)).toContainText("Still deciding");
@@ -101,6 +111,7 @@ test("not sure, doesn't apply and skipped stay different", async ({ page }) => {
   await expectAccessible(page);
 
   // Coming back offers what was left, but never asks about what was settled.
+  await page.getByRole("link", { name: "Back to Clinic booking" }).click();
   await button(page, "Answer more questions").click();
   await expect(heading(page, firstOf("goals").text)).toBeVisible();
 });
@@ -133,8 +144,10 @@ test("a client goes back, changes an answer and carries on", async ({ page }) =>
   await expect(box(page)).toHaveValue("Half an ans");
   await button(page, "Pause and leave").click();
   await expect(page.getByRole("heading", { name: "Discovery is paused" })).toBeVisible();
+  await openAnswers(page);
   await expect(page.getByText("Better words")).toBeVisible();
   await expect(page.getByText("Your earlier answer is kept too.")).toBeVisible();
+  await page.getByRole("link", { name: "Back to Clinic booking" }).click();
   await button(page, "Continue discovery").click();
   await expect(heading(page, third!.text)).toBeVisible();
 });
@@ -158,7 +171,7 @@ test("a lost reply saves once, and an old tab changes nothing", async ({ page, c
   await old.getByLabel(questions[0]!.suggestions[0]!, { exact: true }).check();
   await next(old);
   await expect(old.getByText("This changed in another tab or on another device.")).toBeVisible();
-  await page.goto(page.url().replace("/discovery", ""));
+  await page.goto(page.url().replace("/discovery", "/answers"));
   await expect(page.getByText("Only once")).toHaveCount(1);
   await expect(page.getByText("You chose:")).toHaveCount(0);
 });
@@ -190,7 +203,7 @@ test("a turn cut off halfway carries on when the page opens again", async ({ pag
     .update({ turn_started_at: new Date(Date.now() - 60_000).toISOString() })
     .eq("project_id", project);
   await expect(heading(page, questions[1]!.text)).toBeVisible({ timeout: 10_000 });
-  await page.goto(`/projects/${project}`);
+  await page.goto(`/projects/${project}/answers`);
   await expect(page.getByText("Saved before the crash")).toBeVisible();
 });
 

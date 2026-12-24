@@ -83,7 +83,7 @@ export async function InterviewScreen({
           project={project.id}
           question={question}
           {...(earlier
-            ? { back: active ? `${home}/discovery` : home }
+            ? { back: active ? `${home}/discovery` : `${home}/answers` }
             : { version: interview.version })}
         />
       </div>

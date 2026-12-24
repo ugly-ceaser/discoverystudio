@@ -48,6 +48,8 @@ test("a client leaves halfway and carries on from another device", async ({ page
   await phone.getByLabel("Your role").fill("Founder");
   await phone.getByRole("button", next).click();
   await expect(phone.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
+  expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
+  await phone.getByRole("link", { name: "Project details" }).click();
   await expect(phone.getByText("Founder")).toBeVisible();
   expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
   await phoneContext.close();
@@ -55,6 +57,7 @@ test("a client leaves halfway and carries on from another device", async ({ page
   // The first device is still signed in, sees the changes, and can edit.
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { name: "Clinic booking" })).toBeVisible();
+  await page.getByRole("link", { name: "Project details" }).click();
   await page.getByRole("link", { name: "Edit project name" }).click();
   await page.getByLabel("Project name").fill("Clinic diary");
   await page.getByRole("button", { name: "Save changes" }).click();
