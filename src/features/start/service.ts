@@ -1,12 +1,13 @@
 import "server-only";
 
-import type { User } from "@supabase/supabase-js";
 import { adminEmails, publicEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/server/email/send";
 import { signInEmail, startEmail, type Email } from "@/server/email/templates";
 import { CONSENT_VERSION, type Start } from "./schema";
+
+type User = { id: string; email?: string };
 
 /** Emails a one-time link. Creates the account, still unconfirmed, if needed. */
 async function sendLink(email: string, template: (link: string) => Email, startId?: string) {
@@ -23,27 +24,29 @@ async function sendLink(email: string, template: (link: string) => Email, startI
   await sendEmail({ to: email, ...template(link.href) });
 }
 
-/** Saves the request and emails a private link. */
-export async function requestStart(start: Start, ipHash: string): Promise<"sent" | "limited"> {
-  const admin = createAdminClient();
-  const saved = await admin.rpc("record_discovery_start", {
-    p_email: start.email,
-    p_idea: start.idea,
+/** Saves an idea and the consent that came with it. Null when a limit is reached. */
+async function saveStart({ email, idea }: Pick<Start, "email" | "idea">, ipHash: string) {
+  const { data, error } = await createAdminClient().rpc("record_discovery_start", {
+    p_email: email,
+    p_idea: idea,
     p_ip_hash: ipHash,
     p_consent_version: CONSENT_VERSION,
   });
-  if (saved.error) throw new Error(`Could not save the start: ${saved.error.message}`);
-  if (!saved.data) {
-    log.warn("start.limited");
-    return "limited";
-  }
+  if (error) throw new Error(`Could not save the start: ${error.message}`);
+  if (!data) log.warn("start.limited");
+  return data as string | null;
+}
 
-  await sendLink(start.email, startEmail, saved.data);
+/** Saves the request and emails a private link. */
+export async function requestStart(start: Start, ipHash: string): Promise<"sent" | "limited"> {
+  const id = await saveStart(start, ipHash);
+  if (!id) return "limited";
+  await sendLink(start.email, startEmail, id);
 
-  const { error } = await admin
+  const { error } = await createAdminClient()
     .from("discovery_starts")
     .update({ sent_at: new Date().toISOString() })
-    .eq("id", saved.data);
+    .eq("id", id);
   if (error) log.error("start.mark_sent", { error: error.message });
   return "sent";
 }
@@ -104,4 +107,16 @@ export async function openProject(startId: string, user: User) {
   });
   if (error) throw new Error(`Could not open the start: ${error.message}`);
   return data as string | null;
+}
+
+/** A project for another idea of someone who is signed in, so no link is needed. */
+export async function addProject(idea: string, user: User, ipHash: string) {
+  // Lower case, as every address is saved.
+  const email = user.email?.toLowerCase();
+  if (!email) throw new Error("The account has no address");
+  const start = await saveStart({ email, idea }, ipHash);
+  if (!start) return null;
+  const project = await openProject(start, { ...user, email });
+  if (!project) throw new Error("Could not open the new idea");
+  return project;
 }

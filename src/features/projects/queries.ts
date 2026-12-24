@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { liveMode, paymentsOn } from "@/lib/env";
 import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -11,16 +12,31 @@ const fields =
 // Row level security limits both queries to the signed-in person's projects.
 
 export async function listProjects(supabase: Client) {
-  const { data, error } = await supabase
-    .from("projects")
-    .select(fields)
-    .order("updated_at", { ascending: false });
+  const [{ data, error }, paid] = await Promise.all([
+    supabase.from("projects").select(fields).order("updated_at", { ascending: false }),
+    listPaid(supabase),
+  ]);
   if (error) throw new Error(`Could not load projects: ${error.message}`);
   return data.map(({ discovery_starts, discovery_sessions, ...project }) => ({
     ...project,
     idea: discovery_starts.idea,
     discovery: discovery_sessions?.state ?? null,
+    /** The newest version they paid for, which they can always download again. */
+    paid: paid.find(({ project_id }) => project_id === project.id) ?? null,
   }));
+}
+
+/** What this person paid for, in the mode we run in, newest version first. */
+async function listPaid(supabase: Client) {
+  if (!paymentsOn()) return [];
+  const { data, error } = await supabase
+    .from("payments")
+    .select("project_id, version, paid_at")
+    .eq("status", "paid")
+    .eq("live", liveMode())
+    .order("version", { ascending: false });
+  if (error) throw new Error(`Could not load the payments: ${error.message}`);
+  return data;
 }
 
 /** Null when it does not exist or belongs to someone else. */

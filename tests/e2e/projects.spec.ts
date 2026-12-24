@@ -190,3 +190,38 @@ test("an incomplete link still gets a client back in", async ({ page, browser })
   await expect(other.getByRole("heading", { name: "Name your project" })).toBeVisible();
   await context.close();
 });
+
+test("a signed-in client starts another idea without leaving or using email", async ({ page }) => {
+  const email = newEmail();
+  await openProject(page, email, "Online booking for my clinic");
+  const first = page.url();
+  await page.goto("/projects");
+  await page.getByRole("link", { name: "Start another idea" }).click();
+  await expect(page.getByRole("heading", { name: "Start another idea" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", next).click();
+  await expect(page.getByLabel("Project name")).toBeFocused();
+  await page.getByLabel("Project name").fill("Farm shop");
+  await page.getByRole("button", next).click();
+  await expect(page.getByLabel("What do you want to build?")).toBeFocused();
+  await page.getByLabel("What do you want to build?").fill("An app to sell my vegetables");
+  await page.getByRole("button", next).click();
+  await expect(page.getByText("Tick the box to agree before you go on.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", next).click();
+
+  // Straight on to the second step of the new project, with their own words.
+  await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
+  await expect(page.getByText("An app to sell my vegetables")).toBeVisible();
+  expect(page.url()).not.toBe(first);
+  expect(await mailTo(email)).toHaveLength(1);
+  await page.goto("/projects");
+  await expect(page.getByRole("link", { name: "Continue Farm shop" })).toBeVisible();
+  await expect(page.getByText("Online booking for my clinic")).toBeVisible();
+});
+
+test("starting another idea needs an account", async ({ page }) => {
+  await page.goto("/projects/new");
+  await expect(page).toHaveURL(/\/sign-in/);
+});

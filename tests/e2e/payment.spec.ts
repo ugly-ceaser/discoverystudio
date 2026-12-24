@@ -54,6 +54,11 @@ test("a client pays, downloads the PDF and gets it by email once", async ({ page
   await expect(panel(page)).toContainText("₦11,200");
   await expect(download(page)).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const document = page.url();
+  await page.goto("/projects");
+  await expect(page.getByRole("link", { name: "Open Clinic booking" })).toBeVisible();
+  await expect(page.getByText("Paid", { exact: true })).toHaveCount(0);
+  await page.goto(document);
 
   // Paystack gets exactly what the page said, and the client never leaves it.
   const address = page.url();
@@ -85,6 +90,17 @@ test("a client pays, downloads the PDF and gets it by email once", async ({ page
   const [payment, ...others] = await payments(project);
   expect(others).toEqual([]);
   expect(payment).toMatchObject({ status: "paid", amount: 1_120_000, usd_cents: 800, live: false });
+
+  // The list of projects says so too, and gives the same file again.
+  await page.goto("/projects");
+  await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download PDF again" }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("clinic-booking-prd-v1.pdf");
+  await page.screenshot({ path: test.info().outputPath("list.png") });
 
   // Paystack repeats itself, and nothing happens twice.
   for (let time = 0; time < 2; time++)

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stepSchemas } from "@/features/projects/schema";
 import { emailField } from "@/lib/form";
 
 /** Saved with each start, so we can show what the person agreed to. Matches /consent. */
@@ -16,3 +17,12 @@ export const startSchema = z.object({
 });
 
 export type Start = z.infer<typeof startSchema>;
+
+/** Another idea from someone who is signed in: the first setup step comes with it. */
+export const newProjectSchema = z.object({
+  name: stepSchemas[0].shape.name,
+  idea: startSchema.shape.idea,
+  consent: z.literal(true, "Tick the box to agree before you go on."),
+});
+
+export type NewProject = z.infer<typeof newProjectSchema>;
