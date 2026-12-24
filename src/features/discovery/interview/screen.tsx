@@ -54,40 +54,40 @@ export async function InterviewScreen({
   const latest = questions.findLast(({ response }) => response)?.response?.id ?? null;
   const previous = questions[questions.indexOf(question) - 1];
   return (
-    <>
-      <p className="text-muted mb-3 text-sm font-semibold break-words">{project.name}</p>
-      <TopicProgress topics={progress(rules, question.category)} />
-      {category ? (
-        <div className="mt-4">
-          <TopicBanner category={category} />
-        </div>
-      ) : null}
-      <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
-        <p className="text-muted text-sm">{earlier ? "Changing an earlier answer" : null}</p>
-        {previous ? (
-          <Link
-            href={`${home}/discovery?question=${previous.id}`}
-            className="text-pine inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-          >
-            Previous question
-          </Link>
+    // Two panes that fill the window: the question, and the document it is building.
+    <div
+      data-fill
+      className="xl:grid xl:min-h-dvh xl:grid-cols-[62%_1fr] 2xl:grid-cols-[min(58%,72rem)_1fr]"
+    >
+      <div className="@container min-w-0 px-5 py-8 sm:px-8 lg:px-12 xl:px-10 2xl:px-14">
+        <p className="text-muted mb-3 text-sm font-semibold break-words">{project.name}</p>
+        <TopicProgress topics={progress(rules, question.category)} />
+        {category ? (
+          <div className="mt-4">
+            <TopicBanner category={category} />
+          </div>
         ) : null}
-      </div>
-      <div className="mt-3 grid gap-x-12 gap-y-12 lg:grid-cols-[1fr_19rem] xl:grid-cols-[1fr_22rem]">
-        <div className="min-w-0">
-          <ResponseForm
-            key={earlier ?? "open"}
-            project={project.id}
-            question={question}
-            {...(earlier
-              ? { back: active ? `${home}/discovery` : home }
-              : { version: interview.version })}
-          />
+        <div className="mt-3 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+          <p className="text-muted text-sm">{earlier ? "Changing an earlier answer" : null}</p>
+          {previous ? (
+            <Link
+              href={`${home}/discovery?question=${previous.id}`}
+              className="text-pine inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+            >
+              Previous question
+            </Link>
+          ) : null}
         </div>
-        <div className="lg:sticky lg:top-8 lg:self-start">
-          <DraftDocument idea={project.idea} lines={lines} latest={latest} />
-        </div>
+        <ResponseForm
+          key={earlier ?? "open"}
+          project={project.id}
+          question={question}
+          {...(earlier
+            ? { back: active ? `${home}/discovery` : home }
+            : { version: interview.version })}
+        />
       </div>
-    </>
+      <DraftDocument idea={project.idea} lines={lines} latest={latest} />
+    </div>
   );
 }

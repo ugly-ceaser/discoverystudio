@@ -141,3 +141,26 @@ test("a changed answer is read again, and the old reading no longer counts", asy
       ["Understood: We run a hospital", false],
     ]);
 });
+
+test("the question and the document fill a wide window", async ({ page }) => {
+  const draft = page.getByRole("complementary", { name: /Your document/ });
+  const form = page.getByRole("textbox", { name: "Something else, or more detail" });
+  const sizes = [
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1300 },
+  ];
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    const document = (await draft.boundingBox())!;
+    const question = (await form.boundingBox())!;
+    // Side by side, and nothing is left over at the right edge or below.
+    expect(document.x).toBeGreaterThan(question.x + question.width);
+    expect(document.x + document.width).toBeGreaterThan(size.width - 20);
+    expect(document.x + document.width).toBeLessThanOrEqual(size.width);
+    expect(document.height).toBeGreaterThanOrEqual(size.height);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await draft.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

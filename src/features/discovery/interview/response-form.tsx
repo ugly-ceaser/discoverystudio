@@ -188,7 +188,7 @@ export function ResponseForm({
           ref={heading}
           id="question"
           tabIndex={-1}
-          className="question-in text-2xl leading-tight outline-none sm:text-3xl"
+          className="question-in text-2xl leading-tight text-balance outline-none sm:text-3xl @3xl:text-4xl"
         >
           {question.text}
         </h1>
@@ -207,7 +207,7 @@ export function ResponseForm({
               <legend className="mb-2 font-semibold">
                 {question.multiple ? "Choose any that fit" : "Choose the closest one"}
               </legend>
-              <div className="grid gap-2">
+              <div className="grid gap-2 @3xl:grid-cols-2 @3xl:gap-3">
                 {question.suggestions.map((suggestion, index) => (
                   <label
                     key={suggestion}
@@ -316,23 +316,22 @@ export function ResponseForm({
 
       {editing ? null : (
         <>
-          <div
-            hidden={thinking !== null}
-            className="border-rule mt-12 flex flex-wrap gap-x-2 gap-y-1 border-t pt-4 [&[hidden]]:hidden"
-          >
-            <Button variant="quiet" pending={busy("pause")} onClick={() => leave("pause")}>
-              {busy("pause") ? "Pausing…" : "Pause and leave"}
-            </Button>
-            <Button
-              variant="quiet"
-              pending={busy("category")}
-              onClick={() => reply("skipped", true)}
-            >
-              {busy("category") ? "Skipping…" : "Skip this topic"}
-            </Button>
-            <Button variant="quiet" onClick={() => setFinishing(true)}>
-              Finish now
-            </Button>
+          <div hidden={thinking !== null} className="border-rule mt-10 border-t pt-4">
+            <div className="-ml-5 flex flex-wrap gap-x-2 gap-y-1">
+              <Button variant="quiet" pending={busy("pause")} onClick={() => leave("pause")}>
+                {busy("pause") ? "Pausing…" : "Pause and leave"}
+              </Button>
+              <Button
+                variant="quiet"
+                pending={busy("category")}
+                onClick={() => reply("skipped", true)}
+              >
+                {busy("category") ? "Skipping…" : "Skip this topic"}
+              </Button>
+              <Button variant="quiet" onClick={() => setFinishing(true)}>
+                Finish now
+              </Button>
+            </div>
           </div>
           <Modal
             open={finishing}
