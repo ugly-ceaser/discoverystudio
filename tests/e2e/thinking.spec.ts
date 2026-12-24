@@ -7,18 +7,20 @@ test.beforeEach(async ({ page }) => {
   await asNewVisitor(page);
   await finishSetup(page, newEmail(), "Online booking for my clinic [ai] [slow]");
   await page.getByRole("button", { name: "Start discovery" }).click();
-  await expect(page.getByText("We sell products")).toBeVisible();
+  // The idea is read first, and the first question comes from it.
+  await expect(page.getByRole("heading", { name: "Reading your idea" })).toBeVisible();
+  await expect(page.getByText("First option", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 const box = (page: Page) => page.getByRole("textbox", { name: "Something else, or more detail" });
 const status = (page: Page) => page.getByRole("heading", { name: "Reading your answer", level: 1 });
 
 test("the client's words are highlighted while AI reads them", async ({ page }, info) => {
-  await page.getByLabel("We provide a service", { exact: true }).check();
+  await page.getByLabel("First option", { exact: true }).check();
   await box(page).fill("We run a clinic, and patients call us all day.");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(status(page)).toBeFocused();
   await expect(page.locator("mark").first()).toHaveText("We run a clinic,");
-  await expect(page.locator("li").filter({ hasText: "We provide a service" })).toBeVisible();
+  await expect(page.locator("li").filter({ hasText: "First option" })).toBeVisible();
   await expect(box(page)).toBeHidden();
   await page.waitForTimeout(1_800);
   if (process.env.SHOTS)

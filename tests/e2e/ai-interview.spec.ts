@@ -8,7 +8,8 @@ test.beforeEach(async ({ page }) => {
   await finishSetup(page, newEmail(), "Online booking for my clinic [ai]");
   await page.getByRole("button", { name: "Start discovery" }).click();
   await expect(
-    page.getByRole("heading", { name: "What does your business or project do?" }),
+    // Written from the idea, not the prepared one.
+    page.getByRole("heading", { name: "First question about: Online booking for my clinic" }),
   ).toBeVisible();
 });
 
@@ -64,11 +65,12 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
     .from("ai_calls")
     .select("model, purpose, prompt_version, input_tokens, cached_tokens, cost_usd, response_id")
     .eq("project_id", project);
-  expect(calls).toHaveLength(4);
+  expect(calls).toHaveLength(6);
+  // Two calls wrote the first question, before there was a response.
+  expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 1 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 2 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
-    expect(call.response_id).not.toBeNull();
   }
 });
 
@@ -113,7 +115,7 @@ test("a changed answer is read again, and the old reading no longer counts", asy
   await answer(page, "We run a clinic");
   await expect(about(page, "business.why_now")).toBeVisible();
   await page.getByRole("link", { name: "Previous question" }).click();
-  await expect(page.getByText("Changing your answer to question 1")).toBeVisible();
+  await expect(page.getByText("Changing an earlier answer")).toBeVisible();
   await page.getByRole("textbox").fill("We run a hospital");
   await button(page, "Save changes").click();
   await expect(about(page, "business.why_now")).toBeVisible();

@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { beginDiscovery } from "./actions";
+import { ReadingIdea } from "./interview/reading-idea";
 import { TopicProgress, type Topic } from "./topic-progress";
 
 /** Where discovery stands, with the one thing to do next. */
@@ -9,12 +10,15 @@ export function DiscoveryStatus({
   state,
   topics = [],
   canAnswerMore = false,
+  idea,
 }: {
   project: string;
   /** Null before discovery starts. */
   state: string | null;
   topics?: Topic[];
   canAnswerMore?: boolean;
+  /** The client's own words, shown while the first question is written from them. */
+  idea?: string;
 }) {
   const begin = (label: string, variant?: "secondary") => (
     <form action={beginDiscovery}>
@@ -26,6 +30,7 @@ export function DiscoveryStatus({
       >
         {label}
       </SubmitButton>
+      {idea ? <ReadingIdea idea={idea} /> : null}
     </form>
   );
 

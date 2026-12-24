@@ -76,7 +76,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <Answers project={project.id} questions={old.questions} />
           </>
         ) : (
-          <DiscoveryStatus project={project.id} state={null} />
+          <DiscoveryStatus project={project.id} state={null} idea={project.idea} />
         )}
         <Panel title="Your idea, in your words">{idea}</Panel>
         <Panel title="Project details">

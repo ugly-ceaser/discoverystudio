@@ -43,7 +43,12 @@ function read({ answer, may_follow_up, next_items }) {
 
 const replies = {
   read_answer: read,
-  draft_question: ({ ask_about }) => ({ next_question: draft(ask_about) }),
+  draft_question: ({ ask_about, opening, project }) => ({
+    next_question: {
+      ...draft(ask_about),
+      ...(opening && { question: `First question about: ${project.idea.split(" [")[0]}?` }),
+    },
+  }),
   check_question: (input) => ({
     questions: input.new.map(() => ({ same_as: 0, already_answered: false, fits: true })),
   }),

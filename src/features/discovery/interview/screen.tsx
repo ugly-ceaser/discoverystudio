@@ -55,11 +55,7 @@ export async function InterviewScreen({
       <p className="text-muted mb-3 text-sm font-semibold break-words">{project.name}</p>
       <TopicProgress topics={progress(rules, question.category)} />
       <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
-        <p className="text-muted text-sm">
-          {earlier
-            ? `Changing your answer to question ${question.sequence}`
-            : `Question ${question.sequence} of up to ${rules.limits.total}`}
-        </p>
+        <p className="text-muted text-sm">{earlier ? "Changing an earlier answer" : null}</p>
         {previous ? (
           <Link
             href={`${home}/discovery?question=${previous.id}`}

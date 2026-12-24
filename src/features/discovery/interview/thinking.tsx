@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 
 /** What happens on the server, at about the time it usually happens. */
 const STAGES = [
@@ -25,11 +26,15 @@ const at = (ms: number) => ({ "--at": `${ms}ms` }) as CSSProperties;
 export function Thinking({
   answer,
   takeFocus = false,
+  reading = "Reading your answer",
+  as: Heading = "h1",
 }: {
   /** Leave it out when there are no words to read, such as after a skip. */
   answer?: { text: string; chosen: string[] };
   /** For when this replaces the button that was just pressed. */
   takeFocus?: boolean;
+  reading?: string;
+  as?: "h1" | "h3";
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const [stage, setStage] = useState<string | null>(null);
@@ -43,14 +48,21 @@ export function Thinking({
   const chosen = answer?.chosen ?? [];
   const reads = words.length + chosen.length > 0;
   const pace = Math.min(550, 2_800 / Math.max(words.length + chosen.length, 1));
-  const text = stage ?? (reads ? "Reading your answer" : STAGES[0]!.text);
+  const text = stage ?? (reads ? reading : STAGES[0]!.text);
   return (
     <div>
-      <h1 ref={title} tabIndex={-1} className="text-3xl leading-tight outline-none sm:text-4xl">
+      <Heading
+        ref={title}
+        tabIndex={-1}
+        className={cn(
+          "leading-tight outline-none",
+          Heading === "h1" ? "text-3xl sm:text-4xl" : "text-2xl",
+        )}
+      >
         <span key={text} className="question-in inline-block">
           {text}
         </span>
-      </h1>
+      </Heading>
       {/* The heading itself is read out when it takes focus. */}
       <p role="status" className="sr-only">
         {takeFocus ? stage : text}

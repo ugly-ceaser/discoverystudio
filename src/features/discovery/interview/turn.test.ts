@@ -4,7 +4,7 @@ import { categories, LIMITS } from "./categories";
 import type { Interview, ItemState } from "./engine";
 import type { Draft } from "./prompts";
 import type { InterviewQuestion, LoadedInterview } from "./queries";
-import { completeTurn, learnFromEdit } from "./turn";
+import { completeTurn, learnFromEdit, startInterview } from "./turn";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ ask: vi.fn(), refuse: vi.fn(), rpc: vi.fn(), calls: 0 }));
@@ -294,4 +294,29 @@ it("reads a changed answer once, without asking anything", async () => {
   mocks.calls = 1;
   await learnFromEdit("p", "u", loaded(), "q1");
   expect(mocks.ask).toHaveBeenCalledTimes(1);
+});
+
+describe("the first question", () => {
+  it("comes from the client's own idea", async () => {
+    script({
+      draft_question: (_, input) => {
+        expect(input).toMatchObject({ opening: true, project: { idea: "Clinic booking" } });
+        return { next_question: draft("business.what", "What care does your clinic give?") };
+      },
+      check_question: (request, input) => {
+        expect(input).toMatchObject({ client_idea: "Clinic booking" });
+        return allFine(request, input);
+      },
+    });
+    await startInterview("p", "u");
+    expect(settled().p_next).toMatchObject({
+      source: "ai",
+      text: "What care does your clinic give?",
+    });
+  });
+  it("is a prepared one when AI is down, so discovery still starts", async () => {
+    script({ draft_question: () => "timeout" });
+    await startInterview("p", "u");
+    expect(settled().p_next).toMatchObject({ source: "prepared", text: prepared("business.what") });
+  });
 });

@@ -48,7 +48,6 @@ async function expectAccessible(page: Page) {
 
 test("a client answers with suggestions, words or both, to the end", async ({ page }) => {
   test.setTimeout(90_000);
-  await expect(page.getByText(`Question 1 of up to ${LIMITS.total}`)).toBeVisible();
   await expect(page.getByText(questions[0]!.why)).toBeVisible();
   await expectAccessible(page);
   await next(page);
@@ -58,6 +57,8 @@ test("a client answers with suggestions, words or both, to the end", async ({ pa
     await expect(heading(page, question.text)).toBeVisible();
     if (index > 0) await expect(heading(page, question.text)).toBeFocused();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    // Clients never see how many questions there were or could be.
+    await expect(page.getByText(/question \d|\d+ questions|of up to/i)).toHaveCount(0);
     await expect(page.locator("[name=chosen]:checked")).toHaveCount(0);
     await expect(page.getByText(question.details[0]!)).toBeVisible();
     if (index % 3 !== 1) {
@@ -121,7 +122,7 @@ test("a client goes back, changes an answer and carries on", async ({ page }) =>
   await page.getByRole("link", { name: "Previous question" }).click();
   await expect(heading(page, first!.text)).toBeVisible();
   await expect(page.getByLabel(first!.suggestions[0]!, { exact: true })).toBeChecked();
-  await expect(page.getByText("Changing your answer to question 1")).toBeVisible();
+  await expect(page.getByText("Changing an earlier answer")).toBeVisible();
   await expectAccessible(page);
   await page.getByLabel(first!.suggestions[0]!, { exact: true }).uncheck();
   await box(page).fill("Better words");
@@ -136,7 +137,6 @@ test("a client goes back, changes an answer and carries on", async ({ page }) =>
   await expect(page.getByText("Your earlier answer is kept too.")).toBeVisible();
   await button(page, "Continue discovery").click();
   await expect(heading(page, third!.text)).toBeVisible();
-  await expect(page.getByText(`Question 3 of up to ${LIMITS.total}`)).toBeVisible();
 });
 
 test("a lost reply saves once, and an old tab changes nothing", async ({ page, context }) => {

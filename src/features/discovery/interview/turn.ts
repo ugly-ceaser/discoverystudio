@@ -72,7 +72,11 @@ type Known = {
 };
 
 /** What the turn knows, in the short form that AI gets instead of the whole conversation. */
-async function gather(project: string, loaded: LoadedInterview, response?: string) {
+async function gather(
+  project: string,
+  loaded: Pick<LoadedInterview, "questions">,
+  response?: string,
+) {
   const admin = createAdminClient();
   const [about, findings, skips, calls] = await Promise.all([
     admin.from("projects").select("type, discovery_starts(idea)").eq("id", project).single(),
@@ -201,6 +205,10 @@ async function review(turn: Turn, interview: Interview, candidates: Candidate[])
     },
     {
       earlier: earlier.map(({ sequence, text }) => ({ number: sequence, question: text })),
+      // A prepared question is the last resort, so the idea does not rule it out.
+      ...(candidates.every((candidate) => !candidate.prepared) && {
+        client_idea: turn.about.idea,
+      }),
       known: turn.known.filter(({ settled }) => settled).map(({ statement }) => statement),
       new: candidates.map(({ item, text, suggestions }) => ({
         topic: `${findCategory(item.split(".")[0]!)?.title}: ${titleOf(item)}`,
@@ -268,6 +276,7 @@ async function choose(
       {
         ...context(turn, interview),
         ask_about: target.item,
+        ...(interview.asked.length === 0 && { opening: true }),
         follow_up: target.clarification && !mayUsePrepared(interview, target),
         ...(refused && { refused }),
       },
@@ -428,7 +437,14 @@ export async function startInterview(project: string, user: string) {
     skippedCategories: [],
     notApplicable: [],
   };
-  // The first question is the same for everyone, so discovery opens at once.
+  // The first question comes from the client's own idea. Without AI it is a prepared one.
+  let next = prepared(nextTarget(rules)!);
+  try {
+    const turn = await gather(project, { questions: [] });
+    next = (await choose(turn, rules, { drafts: MAX_DRAFTS })).next ?? next;
+  } catch (error) {
+    log.error("interview.start", { error });
+  }
   check(
     "start the interview",
     await createAdminClient().rpc("start_interview", {
@@ -436,7 +452,7 @@ export async function startInterview(project: string, user: string) {
       p_user: user,
       p_version: INTERVIEW_VERSION,
       p_limits: LIMITS,
-      p_next: prepared(nextTarget(rules)!),
+      p_next: next,
     }),
   );
 }
