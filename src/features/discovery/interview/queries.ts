@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { createClient } from "@/lib/supabase/server";
 import type { Limits } from "./categories";
 import type { Interview, ItemState, ResponseKind } from "./engine";
@@ -80,3 +81,30 @@ export async function getInterview(supabase: Client, projectId: string) {
 
 export type LoadedInterview = NonNullable<Awaited<ReturnType<typeof getInterview>>>;
 export type InterviewQuestion = LoadedInterview["questions"][number];
+
+/**
+ * What we understood so far, newest first, with the client's words behind each line.
+ * It reads past row level security, so call it only for a project the person may open.
+ */
+export async function getDraftLines(projectId: string) {
+  const { data, error } = await createAdminClient()
+    .from("findings")
+    .select("id, item, statement, finding_evidence(response_id, kind, quote)")
+    .eq("project_id", projectId)
+    .eq("outdated", false)
+    .neq("classification", "UNRESOLVED")
+    .order("created_at", { ascending: false })
+    .limit(6);
+  if (error) throw new Error(`Could not load the draft: ${error.message}`);
+  return data.map(({ id, item, statement, finding_evidence }) => ({
+    id,
+    item,
+    statement,
+    evidence: finding_evidence.map(({ response_id, kind, quote }) => ({
+      response: response_id,
+      written: kind === "written",
+      quote,
+    })),
+  }));
+}
+export type DraftLine = Awaited<ReturnType<typeof getDraftLines>>[number];

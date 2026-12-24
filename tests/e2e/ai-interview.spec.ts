@@ -33,8 +33,15 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   page,
 }) => {
   const { project } = await openedProject(page);
+  const draft = page.getByRole("complementary", { name: /Your document/ });
+  await expect(draft.locator("mark")).toHaveText("Online booking for my clinic [ai]");
   await answer(page, "We run a clinic");
   await expect(about(page, "business.why_now")).toBeVisible();
+  // The answer is in the document, and the topic is in view with the new question.
+  await expect(draft).toContainText("Understood: We run a clinic");
+  await expect(draft.locator("mark")).toHaveText("We run a clinic");
+  await expect(about(page, "business.why_now")).toBeInViewport();
+  await expect(page.getByRole("region", { name: "Topic" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("This is what it means. This is why it helps.")).toBeVisible();
   await expect(page.getByText("Second option explained.")).toBeVisible();
 
@@ -50,6 +57,10 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   await page.getByRole("radio", { name: "Second option" }).check();
   await button(page, "Save and continue").click();
   await expect(about(page, "audience.who")).toBeVisible();
+  // Only words the client wrote are highlighted.
+  await expect(draft).toContainText("You chose: Second option");
+  await expect(draft.locator("mark")).toHaveCount(0);
+  await expect(draft).toContainText("Already there");
   // The quote that nobody wrote is gone.
   expect(await findings(project)).toMatchObject([
     {
@@ -79,7 +90,9 @@ test("a vague answer gets a follow-up, but never more than two in a row", async 
   await expect(about(page, "business.what")).toBeVisible();
   // The same wording again would be a repeat, so what is missing stays unresolved.
   await answer(page, "Still vague");
-  await expect(about(page, "business.what")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Why do you want to build this now?" }),
+  ).toBeVisible({ timeout: 10_000 });
   const { project } = await openedProject(page);
   const { data } = await database()
     .from("session_items")

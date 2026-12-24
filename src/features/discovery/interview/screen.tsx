@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TopicProgress } from "../topic-progress";
-import { stageArt } from "./art";
-import { findCategory, stages } from "./categories";
+import { findCategory } from "./categories";
+import { DraftDocument } from "./draft-document";
 import { progress } from "./engine";
-import { getInterview } from "./queries";
+import { getDraftLines, getInterview } from "./queries";
 import { ResponseForm } from "./response-form";
 import { StillReading } from "./still-reading";
+import { TopicBanner } from "./topic-banner";
 import { completeTurn } from "./turn";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { requireUser } from "@/server/auth";
@@ -19,7 +20,7 @@ export async function InterviewScreen({
   user,
   earlier,
 }: {
-  project: { id: string; name: string | null };
+  project: { id: string; name: string | null; idea: string };
   user: User;
   earlier?: string;
 }) {
@@ -48,12 +49,19 @@ export async function InterviewScreen({
   if (earlier && question === open) redirect(active ? `${home}/discovery` : home);
 
   const category = findCategory(question.category);
-  const Art = stageArt[stages.findIndex(({ title }) => title === category?.stage)] ?? stageArt[0]!;
+  // The interview above was read as this person, so the project is theirs.
+  const lines = await getDraftLines(project.id);
+  const latest = questions.findLast(({ response }) => response)?.response?.id ?? null;
   const previous = questions[questions.indexOf(question) - 1];
   return (
     <>
       <p className="text-muted mb-3 text-sm font-semibold break-words">{project.name}</p>
       <TopicProgress topics={progress(rules, question.category)} />
+      {category ? (
+        <div className="mt-4">
+          <TopicBanner category={category} />
+        </div>
+      ) : null}
       <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
         <p className="text-muted text-sm">{earlier ? "Changing an earlier answer" : null}</p>
         {previous ? (
@@ -65,9 +73,8 @@ export async function InterviewScreen({
           </Link>
         ) : null}
       </div>
-      <div className="mt-6 grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_14rem]">
+      <div className="mt-3 grid gap-x-12 gap-y-12 lg:grid-cols-[1fr_19rem] xl:grid-cols-[1fr_22rem]">
         <div className="min-w-0">
-          <p className="text-pine mb-2 font-semibold">{category?.title}</p>
           <ResponseForm
             key={earlier ?? "open"}
             project={project.id}
@@ -77,13 +84,9 @@ export async function InterviewScreen({
               : { version: interview.version })}
           />
         </div>
-        <aside className="border-pine flex items-start gap-5 border-t-2 pt-5 lg:block lg:border-0 lg:pt-0">
-          <Art className="size-20 shrink-0 lg:size-32" />
-          <div className="lg:mt-5">
-            <h2 className="text-base">What we hope to find</h2>
-            <p className="mt-1 leading-relaxed">{category?.find}</p>
-          </div>
-        </aside>
+        <div className="lg:sticky lg:top-8 lg:self-start">
+          <DraftDocument idea={project.idea} lines={lines} latest={latest} />
+        </div>
       </div>
     </>
   );

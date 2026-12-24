@@ -56,7 +56,7 @@ export function Thinking({
         tabIndex={-1}
         className={cn(
           "leading-tight outline-none",
-          Heading === "h1" ? "text-3xl sm:text-4xl" : "text-2xl",
+          Heading === "h1" ? "text-2xl sm:text-3xl" : "text-2xl",
         )}
       >
         <span key={text} className="question-in inline-block">

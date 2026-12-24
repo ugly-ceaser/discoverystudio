@@ -72,6 +72,20 @@
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+  /* A sheet of paper with its corner turned down. */
+  .folded {
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+  }
+  .folded::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 28px;
+    height: 28px;
+    background: var(--color-rule);
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+  }
   .spinner {
     width: 1em;
     height: 1em;

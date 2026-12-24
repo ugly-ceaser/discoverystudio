@@ -89,7 +89,11 @@ export function ResponseForm({
         field.checked = draft.chosen.includes(field.value);
       form.current!.querySelector<HTMLTextAreaElement>("[name=text]")!.value = draft.text;
     }
-    if (shown.current !== question.id) heading.current?.focus();
+    if (shown.current !== question.id) {
+      // Back to the top, so the topic is in view with its question.
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    }
     shown.current = question.id;
   }, [question.id, editing]);
 
@@ -184,7 +188,7 @@ export function ResponseForm({
           ref={heading}
           id="question"
           tabIndex={-1}
-          className="question-in text-3xl leading-tight outline-none sm:text-4xl"
+          className="question-in text-2xl leading-tight outline-none sm:text-3xl"
         >
           {question.text}
         </h1>
