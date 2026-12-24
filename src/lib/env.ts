@@ -59,3 +59,12 @@ export function openAiKey() {
   if (typeof window !== "undefined") throw new Error("openAiKey() must never run in the browser");
   return process.env.OPENAI_API_KEY?.trim() || null;
 }
+
+/**
+ * Whether PDFs can be downloaded without paying, to try them out. Only on the dev site
+ * and on a developer's computer. Anything unknown counts as the real site.
+ */
+export function freePdf() {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "preview";
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(publicEnv().NEXT_PUBLIC_APP_URL);
+}

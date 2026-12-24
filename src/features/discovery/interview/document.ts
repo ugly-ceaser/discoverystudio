@@ -1,3 +1,4 @@
+import { longDate } from "@/lib/date";
 import { PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
 import { categories, findCategory } from "./categories";
 import type { LoadedInterview } from "./queries";
@@ -151,3 +152,32 @@ export function buildDocument(
 
 const itemTitle = (key: string) =>
   categories.flatMap(({ items }) => items).find((item) => item.key === key)?.title ?? key;
+
+export const openReasons: Record<OpenReason, string> = {
+  unclear: "Still unclear",
+  unsure: "The client isn’t sure yet",
+  not_discussed: "Not discussed",
+};
+
+/** What the front of the document says about the project. */
+export const factsOf = (
+  { building, company, role, understoodAt }: DocumentContent,
+  version: number,
+) => [
+  { label: "Building", value: building },
+  ...(company ? [{ label: "Company", value: company }] : []),
+  ...(role ? [{ label: "Client’s role", value: role }] : []),
+  { label: "Requirements confirmed", value: longDate(understoodAt) },
+  { label: "Version", value: String(version) },
+];
+
+/** The parts of the document, in order. The page and the PDF link to them. */
+export function contentsOf({ topics, open, leftOut, answers }: DocumentContent) {
+  return [
+    { id: "doc-idea", title: "The idea" },
+    ...topics.map(({ key, number, title }) => ({ id: `doc-${key}`, title: `${number}. ${title}` })),
+    ...(open.length > 0 ? [{ id: "doc-open", title: "Open questions" }] : []),
+    ...(leftOut.length > 0 ? [{ id: "doc-left-out", title: "Not part of this product" }] : []),
+    ...(answers.length > 0 ? [{ id: "doc-answers", title: "The client’s answers" }] : []),
+  ];
+}

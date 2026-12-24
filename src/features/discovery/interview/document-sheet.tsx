@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { longDate } from "@/lib/date";
-import type { DocumentContent, OpenReason } from "./document";
-
-const reasons: Record<OpenReason, string> = {
-  unclear: "Still unclear",
-  unsure: "The client isn’t sure yet",
-  not_discussed: "Not discussed",
-};
+import { factsOf, openReasons, type DocumentContent } from "./document";
 
 type Quotes = DocumentContent["open"][number]["quotes"];
 
@@ -47,17 +41,6 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** The links beside the document, in its own order. */
-export function contentsOf({ topics, open, leftOut, answers }: DocumentContent) {
-  return [
-    { id: "doc-idea", title: "The idea" },
-    ...topics.map(({ key, number, title }) => ({ id: `doc-${key}`, title: `${number}. ${title}` })),
-    ...(open.length > 0 ? [{ id: "doc-open", title: "Open questions" }] : []),
-    ...(leftOut.length > 0 ? [{ id: "doc-left-out", title: "Not part of this product" }] : []),
-    ...(answers.length > 0 ? [{ id: "doc-answers", title: "The client’s answers" }] : []),
-  ];
-}
-
 export function DocumentSheet({
   content,
   version,
@@ -68,15 +51,7 @@ export function DocumentSheet({
   /** Null while it waits for the client's approval. */
   approvedAt: string | null;
 }) {
-  const { name, building, company, role, idea, understoodAt, topics, open, leftOut, answers } =
-    content;
-  const facts = [
-    { label: "Building", value: building },
-    ...(company ? [{ label: "Company", value: company }] : []),
-    ...(role ? [{ label: "Client’s role", value: role }] : []),
-    { label: "Requirements confirmed", value: longDate(understoodAt) },
-    { label: "Version", value: String(version) },
-  ];
+  const { name, idea, topics, open, leftOut, answers } = content;
   return (
     <article className="folded @container bg-white px-5 pt-9 pb-14 sm:px-10 2xl:px-16 2xl:pt-14">
       <div className="flex flex-wrap items-center gap-3 pr-8">
@@ -89,7 +64,7 @@ export function DocumentSheet({
       </div>
       <h1 className="mt-3 text-4xl leading-[1.05] break-words @3xl:text-6xl">{name}</h1>
       <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4">
-        {facts.map(({ label, value }) => (
+        {factsOf(content, version).map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-muted text-sm">{label}</dt>
             <dd className="font-semibold break-words">{value}</dd>
@@ -151,7 +126,7 @@ export function DocumentSheet({
                   {detail ? <p className="mt-1 break-words">{detail}</p> : null}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-clay mb-1.5 text-sm font-semibold">{reasons[why]}</p>
+                  <p className="text-clay mb-1.5 text-sm font-semibold">{openReasons[why]}</p>
                   <Source quotes={quotes} />
                 </div>
               </li>

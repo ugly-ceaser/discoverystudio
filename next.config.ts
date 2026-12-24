@@ -6,6 +6,10 @@ const isHttps = (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://");
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // It loads its own data files, so it cannot be bundled.
+  serverExternalPackages: ["fontkit"],
+  // The PDF reads its fonts from disk, which the build cannot see.
+  outputFileTracingIncludes: { "/projects/*/document{,/**}": ["src/assets/fonts/*"] },
   async headers() {
     return [
       {

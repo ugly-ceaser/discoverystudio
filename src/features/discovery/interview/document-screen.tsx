@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ButtonLink } from "@/components/ui/button";
+import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import type { getProject } from "@/features/projects/queries";
 import { longDate } from "@/lib/date";
+import { freePdf } from "@/lib/env";
 import type { requireUser } from "@/server/auth";
 import { ApproveDocument } from "./document-parts";
 import { assembleDocument, getSavedDocument, isCurrent, listDocuments } from "./document-queries";
-import { contentsOf, DocumentSheet } from "./document-sheet";
+import { contentsOf } from "./document";
+import { canMakePdf } from "./document-pdf";
+import { DocumentSheet } from "./document-sheet";
 import { getInterview } from "./queries";
 
 type User = Awaited<ReturnType<typeof requireUser>>;
@@ -45,6 +48,17 @@ export async function DocumentScreen({
   if (!show && !now) redirect(interview.state === "review" ? `${home}/review` : home);
 
   const content = show?.content ?? now!.content;
+  const cannotPrint = "We can’t make a PDF yet in the alphabet you wrote in.";
+  const sample =
+    show && freePdf() && canMakePdf(show.content) ? (
+      // A plain link, because this is a file and not a page.
+      <a
+        href={`${home}/document/pdf?version=${show.version}`}
+        className={buttonClasses("primary", "mt-4 min-h-13 w-full px-8 text-base")}
+      >
+        Download the PDF (test site only)
+      </a>
+    ) : null;
   const others = versions.filter(({ version }) => version !== show?.version);
   return (
     <div
@@ -73,8 +87,9 @@ export async function DocumentScreen({
               </h2>
               <p className="mt-3 leading-relaxed">
                 You approved version {show.version} on {longDate(show.approved_at)}. Next comes the
-                PDF, for $8. That part isn’t ready yet.
+                PDF, for $8. {canMakePdf(show.content) ? "You can’t pay for it yet." : cannotPrint}
               </p>
+              {sample}
             </>
           ) : show ? (
             <>
@@ -84,6 +99,7 @@ export async function DocumentScreen({
               <p className="mt-3 leading-relaxed">
                 You approved this on {longDate(show.approved_at)}. Your project has changed since.
               </p>
+              {sample}
               <ButtonLink
                 href={now ? `${home}/document` : `${home}/review`}
                 className="mt-4 min-h-13 w-full px-8 text-base"

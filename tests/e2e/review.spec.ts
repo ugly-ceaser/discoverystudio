@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
@@ -186,6 +187,13 @@ test("the client reads the document, approves it, and keeps every version", asyn
   await expect(sheet).toContainText("Approved 2");
   await expect(approval(page)).toContainText("You approved version 1");
   await expect(button(page, "Approve this document")).toHaveCount(0);
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("link", { name: /^Download the PDF/ }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toBe("clinic-booking-prd-v1.pdf");
+  const bytes = await readFile(await file.path());
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.length).toBeGreaterThan(10_000);
 
   // A later change needs both approvals again. The first version stays as it was.
   await page.getByRole("link", { name: "Change something" }).click();
@@ -230,10 +238,21 @@ test("nobody else can open a document", async ({ page, browser }) => {
   await button(page, "Approve everything").click();
   await page.getByRole("link", { name: "Read your document" }).click();
   await expect(page.getByRole("article")).toBeVisible();
+  const pdf = `${page.url()}/pdf?version=1`;
+  // There is no PDF of a document that nobody approved.
+  expect((await page.request.get(pdf)).status()).toBe(404);
+  await button(page, "Approve this document").click();
+  await expect(approval(page)).toContainText("You approved version 1");
+  expect((await page.request.get(pdf)).status()).toBe(200);
+  for (const version of ["2", "0", "x", ""])
+    expect((await page.request.get(pdf.replace("=1", `=${version}`))).status()).toBe(404);
   const other = await (await browser.newContext()).newPage();
   await asNewVisitor(other);
   await finishSetup(other, newEmail());
   await other.goto(page.url());
   await expect(other.getByRole("article")).toHaveCount(0);
   await expect(other.getByText("We run a clinic")).toHaveCount(0);
+  expect((await other.request.get(pdf)).status()).toBe(404);
+  const visitor = await browser.newContext();
+  expect((await visitor.request.get(pdf)).headers()["content-type"]).not.toContain("pdf");
 });
