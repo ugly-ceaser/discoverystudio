@@ -127,6 +127,14 @@
     .focus-in {
       animation: come-into-focus 1.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* A new question, sharper sooner so that it can be read at once. */
+    .question-in {
+      animation: come-into-focus 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Lines of a question that is still being written, wiped and written again. */
+    .draft-line {
+      animation: draft 2.6s cubic-bezier(0.65, 0, 0.35, 1) var(--at, 0ms) infinite backwards;
+    }
     /* The PRD on the sign-in page: the sheet rises, then lines are written onto it. */
     .sheet-in {
       animation: rise 1.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -194,6 +202,18 @@
     }
     to {
       clip-path: inset(0);
+    }
+  }
+  @keyframes draft {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    40%,
+    65% {
+      clip-path: inset(0);
+    }
+    to {
+      clip-path: inset(0 0 0 100%);
     }
   }
   @keyframes grow {

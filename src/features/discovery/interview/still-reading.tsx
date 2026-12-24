@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Thinking } from "./thinking";
 
 /** Shown while another request is still choosing the next question. */
 export function StillReading() {
@@ -11,11 +12,11 @@ export function StillReading() {
     return () => clearInterval(timer);
   }, [router]);
   return (
-    <div role="status" className="max-w-prose">
-      <h1 className="text-3xl">Reading your answer</h1>
-      <p className="text-muted mt-3 text-lg">
+    <>
+      <p className="text-muted mb-6 max-w-prose text-lg">
         Your answer is saved. Your next question will appear here in a moment.
       </p>
-    </div>
+      <Thinking />
+    </>
   );
 }

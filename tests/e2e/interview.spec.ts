@@ -57,6 +57,7 @@ test("a client answers with suggestions, words or both, to the end", async ({ pa
   for (const [index, question] of questions.entries()) {
     await expect(heading(page, question.text)).toBeVisible();
     if (index > 0) await expect(heading(page, question.text)).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.locator("[name=chosen]:checked")).toHaveCount(0);
     await expect(page.getByText(question.details[0]!)).toBeVisible();
     if (index % 3 !== 1) {
@@ -182,7 +183,7 @@ test("a turn cut off halfway carries on when the page opens again", async ({ pag
   expect(data).toBe("ok");
   // For now, another request could still be working on it.
   await page.goto(`/projects/${project}/discovery`);
-  await expect(page.getByRole("heading", { name: "Reading your answer" })).toBeVisible();
+  await expect(page.getByText("Your answer is saved.")).toBeVisible();
   // Once it is clear that it stopped, this page takes over by itself.
   await database()
     .from("discovery_sessions")

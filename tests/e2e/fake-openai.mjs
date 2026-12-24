@@ -61,6 +61,7 @@ createServer(async (request, response) => {
     response.statusCode = 401;
     return response.end(JSON.stringify({ error: { message: "Down", code: "test_down" } }));
   }
+  if (data.project?.idea.includes("[slow]")) await new Promise((done) => setTimeout(done, 3_000));
   const reply = JSON.stringify(replies[text.format.name](data));
   response.end(
     JSON.stringify({

@@ -12,8 +12,11 @@ import { ANSWER_MAX } from "../schema";
 import { respond, revise, steer } from "./actions";
 import type { ResponseKind } from "./engine";
 import type { InterviewQuestion } from "./queries";
+import { Thinking } from "./thinking";
 
 type Draft = { text: string; chosen: string[] };
+/** A quick reply should not flash another screen. */
+const THINKING_AFTER_MS = 400;
 
 function loadDraft(question: string): Draft | null {
   try {
@@ -53,6 +56,10 @@ export function ResponseForm({
   const [working, setWorking] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [pending, startTransition] = useTransition();
+  // The answer AI is working on, once that takes more than a moment.
+  const [reading, setReading] = useState<(Draft & { question: string }) | null>(null);
+  const thinking = pending && reading?.question === question.id ? reading : null;
+  const submit = useRef<HTMLButtonElement>(null);
   const busy = (name: string) => pending && working === name;
   const invalid = result?.status === "invalid" || undefined;
 
@@ -86,15 +93,27 @@ export function ResponseForm({
     shown.current = question.id;
   }, [question.id, editing]);
 
-  function send(name: string, save: () => Promise<MoveResult>, done?: () => void) {
+  // After a failure the form comes back, and so does the keyboard.
+  const wasThinking = useRef<string | null>(null);
+  useEffect(() => {
+    if (!thinking && wasThinking.current === question.id) submit.current?.focus();
+    wasThinking.current = thinking?.question ?? null;
+  }, [thinking, question.id]);
+
+  function send(name: string, save: () => Promise<MoveResult>, done?: () => void, answer?: Draft) {
     if (pending) return;
+    const timer = answer
+      ? setTimeout(() => setReading({ ...answer, question: question.id }), THINKING_AFTER_MS)
+      : undefined;
     setResult(null);
     setWorking(name);
     startTransition(async () => {
       // A lost connection rejects instead of returning a result.
       const next = await save().catch(() => ({ status: "failed" }) as const);
+      clearTimeout(timer);
       startTransition(() => {
         setFinishing(false);
+        setReading(null);
         if (next.status === "ok") return done?.();
         setResult(next);
         if (next.status === "stale") router.refresh();
@@ -134,6 +153,7 @@ export function ResponseForm({
         name,
         () => respond(project, { version, skipCategory, response }),
         () => kind !== "skipped" && saveDraft(question.id, ""),
+        { text: response.text, chosen: response.chosen },
       );
     }
   }
@@ -147,9 +167,12 @@ export function ResponseForm({
 
   return (
     <>
+      {thinking ? <Thinking answer={thinking} takeFocus /> : null}
+      {/* Hidden, not removed, so nothing the client typed is lost if saving fails. */}
       <form
         ref={form}
         noValidate
+        hidden={thinking !== null}
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           reply("answered");
@@ -157,10 +180,11 @@ export function ResponseForm({
         onChange={keepDraft}
       >
         <h1
+          key={`heading-${question.id}`}
           ref={heading}
           id="question"
           tabIndex={-1}
-          className="text-3xl leading-tight outline-none sm:text-4xl"
+          className="question-in text-3xl leading-tight outline-none sm:text-4xl"
         >
           {question.text}
         </h1>
@@ -239,7 +263,12 @@ export function ResponseForm({
         <MoveProblem result={result} />
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button type="submit" pending={busy("answered")} className="min-h-13 px-8 text-base">
+          <Button
+            ref={submit}
+            type="submit"
+            pending={busy("answered")}
+            className="min-h-13 px-8 text-base"
+          >
             {busy("answered")
               ? editing
                 ? "Saving…"
@@ -283,7 +312,10 @@ export function ResponseForm({
 
       {editing ? null : (
         <>
-          <div className="border-rule mt-12 flex flex-wrap gap-x-2 gap-y-1 border-t pt-4">
+          <div
+            hidden={thinking !== null}
+            className="border-rule mt-12 flex flex-wrap gap-x-2 gap-y-1 border-t pt-4 [&[hidden]]:hidden"
+          >
             <Button variant="quiet" pending={busy("pause")} onClick={() => leave("pause")}>
               {busy("pause") ? "Pausing…" : "Pause and leave"}
             </Button>
