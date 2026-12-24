@@ -85,8 +85,18 @@ export function DiscoveryStatus({
     },
     approved: {
       title: "You approved what we understood",
-      text: "Next, we put your product document together for you to check. That part isn’t ready yet. If you change an answer now, you approve it again.",
-      action: toReview("See what you approved", "secondary"),
+      text: "Your product document is put together from it, word for word. Read it as a whole and approve it.",
+      action: (
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink
+            href={`/projects/${project}/document`}
+            className="min-h-13 w-full px-8 text-base sm:w-auto"
+          >
+            Read your document
+          </ButtonLink>
+          {toReview("See what you approved", "secondary")}
+        </div>
+      ),
     },
   }[
     (state === "thinking" ? "in_progress" : (state ?? "new")) as

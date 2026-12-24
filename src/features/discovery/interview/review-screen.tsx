@@ -2,7 +2,9 @@ import { Check } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { longDate } from "@/lib/date";
 import type { requireUser } from "@/server/auth";
 import { beginDiscovery } from "../actions";
 import { titleOf } from "./checks";
@@ -20,8 +22,6 @@ import {
 } from "./review-parts";
 
 type User = Awaited<ReturnType<typeof requireUser>>;
-
-const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** What the client said. Yellow marks only words they wrote themselves. */
 function Words({ evidence, all = false }: { evidence: ReviewLine["evidence"]; all?: boolean }) {
@@ -179,7 +179,8 @@ export async function ReviewScreen({
   const interview = await getInterview(user.supabase, project.id);
   if (interview?.state !== "review" && interview?.state !== "approved") redirect(home);
   // The interview was read as this person, so the project is theirs.
-  const { ready, topics, approvedAt } = await getReview(project.id, interview);
+  const { ready, topics, approval } = await getReview(project.id, interview);
+  const approvedAt = approval?.approved_at;
   if (!ready) return <Preparing project={project.id} />;
 
   const withLines = topics.filter(({ lines }) => lines.length > 0);
@@ -262,10 +263,15 @@ export async function ReviewScreen({
             </p>
           ) : null}
           {approvedAt ? (
-            <p className="border-rule mt-5 border-t pt-5 leading-relaxed">
-              You approved this on {date.format(new Date(approvedAt))}. Next, we put your product
-              document together for you to check. That part isn’t ready yet.
-            </p>
+            <div className="border-rule mt-5 border-t pt-5">
+              <p className="leading-relaxed">
+                You approved this on {longDate(approvedAt)}. Your product document is ready for you
+                to read.
+              </p>
+              <ButtonLink href={`${home}/document`} className="mt-4 min-h-13 w-full px-8 text-base">
+                Read your document
+              </ButtonLink>
+            </div>
           ) : withLines.length > 0 ? (
             <ApproveAll
               project={project.id}

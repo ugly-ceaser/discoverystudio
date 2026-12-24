@@ -193,3 +193,13 @@ test("a turn cut off halfway carries on when the page opens again", async ({ pag
   await page.goto(`/projects/${project}`);
   await expect(page.getByText("Saved before the crash")).toBeVisible();
 });
+
+test("when nobody can explain a question, the client learns what to do instead", async ({
+  page,
+}) => {
+  await button(page, "Ask about this question").click();
+  await button(page, "Say it more simply").click();
+  await expect(page.getByText("We can’t explain it right now.")).toBeVisible();
+  await button(page, "I’m not sure").click();
+  await expect(heading(page, questions[1]!.text)).toBeVisible();
+});

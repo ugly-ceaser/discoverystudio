@@ -64,6 +64,9 @@ const replies = {
   check_question: (input) => ({
     questions: input.new.map(() => ({ same_as: 0, already_answered: false, fits: true })),
   }),
+  explain_question: ({ client_asks, earlier }) => ({
+    answer: `Explained: ${client_asks} (${earlier.length} before)`,
+  }),
   check_conflicts: ({ lines }) => {
     const about = (word) => lines.find(({ line }) => line.includes(word))?.number;
     const [first, second] = [about("free"), about("paid")];

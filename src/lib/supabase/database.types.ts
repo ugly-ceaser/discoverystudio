@@ -129,6 +129,32 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"documents": {
+                  Row: {
+                    "approval_id": string,"approved_at": string,"approved_by": string,"content": NonNullable<Json>,"id": string,"project_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_id": string,"approved_at"?: string,"approved_by": string,"content": NonNullable<Json>,"id"?: string,"project_id": string,"version": number
+                  }
+                  Update: {
+                    "approval_id"?: string,"approved_at"?: string,"approved_by"?: string,"content"?: NonNullable<Json>,"id"?: string,"project_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "documents_approval_id_fkey"
+      columns: ["approval_id"]
+isOneToOne: false
+      referencedRelation: "discovery_approvals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    }
+                  ]
                 },"enquiries": {
                   Row: {
                     "created_at": string,"email": string,"id": string,"ip_hash": string,"message": string,"name": string,"sent_at": string | null
@@ -327,6 +353,9 @@ isOneToOne: false
                            },
 "approve_discovery":
 { Args: { "p_open_points": Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"approve_document":
+{ Args: { "p_approval": string,"p_content": Json,"p_project": string,"p_user": string }; Returns: string
                            },
 "approve_topic":
 { Args: { "p_category": string,"p_findings": (string)[],"p_project": string,"p_user": string }; Returns: string

@@ -7,6 +7,7 @@ import { Answers } from "@/features/discovery/answers";
 import { getDiscovery } from "@/features/discovery/queries";
 import { canAnswerMore, topicProgress } from "@/features/discovery/engine";
 import { InterviewAnswers } from "@/features/discovery/interview/answers";
+import { listDocuments } from "@/features/discovery/interview/document-queries";
 import { LeftOut } from "@/features/discovery/interview/left-out";
 import { nextTarget, progress, reopened } from "@/features/discovery/interview/engine";
 import { getInterview } from "@/features/discovery/interview/queries";
@@ -14,6 +15,7 @@ import { DiscoveryStatus } from "@/features/discovery/status-card";
 import { getProject } from "@/features/projects/queries";
 import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
 import { SetupForm } from "@/features/projects/setup-form";
+import { longDate } from "@/lib/date";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Project" };
@@ -44,6 +46,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
   const old = project.rules === 1 ? await getDiscovery(supabase, project.id) : null;
   const interview = old ? null : await getInterview(supabase, project.id);
+  const documents = interview ? await listDocuments(supabase, project.id) : [];
   const details = [
     { label: "Project name", value: project.name, step: 1 },
     { label: "Building", value: PROJECT_TYPES[project.type as ProjectType], step: 2 },
@@ -63,6 +66,25 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
               reviewable
             />
+            {documents.length > 0 ? (
+              <Panel
+                title="Documents you approved"
+                description="Each one stays as you approved it."
+              >
+                <ul>
+                  {documents.map(({ version, approved_at }) => (
+                    <li key={version}>
+                      <Link
+                        href={`/projects/${project.id}/document?version=${version}`}
+                        className="text-pine inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                      >
+                        Version {version}, {longDate(approved_at)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
             <LeftOut project={project.id} skips={interview.skips} />
             <InterviewAnswers project={project.id} questions={interview.questions} />
           </>

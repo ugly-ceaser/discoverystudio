@@ -157,3 +157,83 @@ test("a page that shows old lines cannot approve them", async ({ page, context }
   await expect(old.getByText("We run a hospital")).toBeVisible();
   expect(await confirmed(project)).toEqual([]);
 });
+
+test("the client reads the document, approves it, and keeps every version", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openReview(page, "Online booking [ai]", ["We run a clinic", "It is a vague hope"]);
+  const { project, user } = await openedProject(page);
+  // Not before the first approval.
+  await page.goto(`/projects/${project}/document`);
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+  await button(page, /^This is right/).click();
+  await button(page, "Approve everything").click();
+  await page.getByRole("link", { name: "Read your document" }).click();
+
+  const sheet = page.getByRole("article");
+  await expect(sheet.getByRole("heading", { level: 1 })).toHaveText("Clinic booking");
+  await expect(sheet).toContainText("Waiting for your approval");
+  const business = sheet.getByRole("region", { name: "1. Business overview" });
+  await expect(business).toContainText("Understood: We run a clinic");
+  await expect(business.locator("mark")).toHaveText("We run a clinic");
+  // What is unclear is an open question, never a requirement.
+  await expect(business).not.toContainText("vague hope");
+  await expect(sheet.getByRole("region", { name: "Open questions" })).toContainText("vague hope");
+  await business.getByRole("link", { name: "Answer 1" }).click();
+  await expect(page.locator("#answer-1")).toBeInViewport();
+  await expectAccessible(page);
+
+  await button(page, "Approve this document").click();
+  await expect(sheet).toContainText("Approved 2");
+  await expect(approval(page)).toContainText("You approved version 1");
+  await expect(button(page, "Approve this document")).toHaveCount(0);
+
+  // A later change needs both approvals again. The first version stays as it was.
+  await page.getByRole("link", { name: "Change something" }).click();
+  await topic(page, "Business overview").getByRole("button", { name: "Change" }).click();
+  await page.getByRole("textbox").fill("We run a hospital");
+  await button(page, "Save my words").click();
+  await expect(page.getByText("We run a hospital")).toBeVisible();
+  await page.goto(`/projects/${project}/document`);
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+  await button(page, /^This is right/).click();
+  await button(page, "Approve everything").click();
+  await page.getByRole("link", { name: "Read your document" }).click();
+  await expect(sheet).toContainText("We run a hospital");
+  await expect(approval(page)).toContainText("It changed since you last approved it.");
+  await button(page, "Approve this document").click();
+  await expect(approval(page)).toContainText("You approved version 2");
+  await page.getByRole("link", { name: /^Version 1,/ }).click();
+  await expect(sheet).toContainText("Understood: We run a clinic");
+  await expect(sheet).not.toContainText("hospital");
+  await expect(approval(page)).toContainText("Your project has changed since.");
+  await expectAccessible(page);
+
+  const { data } = await database()
+    .from("documents")
+    .select("version, approved_by")
+    .eq("project_id", project)
+    .order("version");
+  expect(data).toEqual([
+    { version: 1, approved_by: user },
+    { version: 2, approved_by: user },
+  ]);
+  await page.goto(`/projects/${project}/document?version=9`);
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.goto(`/projects/${project}`);
+  await expect(page.getByRole("link", { name: /^Version 1,/ })).toBeVisible();
+});
+
+test("nobody else can open a document", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking [ai]", ["We run a clinic"]);
+  await button(page, /^This is right/).click();
+  await button(page, "Approve everything").click();
+  await page.getByRole("link", { name: "Read your document" }).click();
+  await expect(page.getByRole("article")).toBeVisible();
+  const other = await (await browser.newContext()).newPage();
+  await asNewVisitor(other);
+  await finishSetup(other, newEmail());
+  await other.goto(page.url());
+  await expect(other.getByRole("article")).toHaveCount(0);
+  await expect(other.getByText("We run a clinic")).toHaveCount(0);
+});

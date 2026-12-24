@@ -20,7 +20,7 @@ async function getLines(project: string) {
   const { data, error } = await createAdminClient()
     .from("findings")
     .select(
-      "id, item, classification, source, statement, finding_evidence(response_id, kind, quote)",
+      "id, item, classification, source, statement, finding_evidence(response_id, kind, quote, starts_at)",
     )
     .eq("project_id", project)
     .eq("outdated", false)
@@ -29,11 +29,18 @@ async function getLines(project: string) {
   if (error) throw new Error(`Could not load the review: ${error.message}`);
   return data.map(({ finding_evidence, ...line }) => ({
     ...line,
-    evidence: finding_evidence.map(({ response_id, kind, quote }) => ({
-      response: response_id,
-      written: kind === "written",
-      quote,
-    })),
+    evidence: finding_evidence
+      // Always the same order, so that the same content makes the same document.
+      .sort(
+        (a, b) =>
+          (a.starts_at ?? 0) - (b.starts_at ?? 0) ||
+          (a.quote < b.quote ? -1 : +(a.quote > b.quote)),
+      )
+      .map(({ response_id, kind, quote }) => ({
+        response: response_id,
+        written: kind === "written",
+        quote,
+      })),
   }));
 }
 export type ReviewLine = Awaited<ReturnType<typeof getLines>>[number];
@@ -85,7 +92,7 @@ export async function getReview(project: string, interview: LoadedInterview) {
     getLines(project),
     createAdminClient()
       .from("discovery_approvals")
-      .select("approved_at")
+      .select("id, approved_at")
       .eq("project_id", project)
       .order("version", { ascending: false })
       .limit(1)
@@ -100,7 +107,8 @@ export async function getReview(project: string, interview: LoadedInterview) {
     /** False while answers still have to be read or compared. */
     ready: interview.checked && missedAnswers(interview, lines).length === 0,
     topics: reviewTopics(interview.rules, lines),
-    approvedAt: interview.state === "approved" ? (approval.data?.approved_at ?? null) : null,
+    /** Null when something changed since, or nothing was approved yet. */
+    approval: interview.state === "approved" ? approval.data : null,
   };
 }
 

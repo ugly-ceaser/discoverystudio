@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ANSWER_MAX } from "../schema";
 import { categories } from "./categories";
+import { ASK_MAX } from "./limits";
 
 const text = z.string().trim().max(ANSWER_MAX, "Use 10,000 characters or fewer.").default("");
 
@@ -55,3 +56,19 @@ export const approveTopicSchema = z.object({
 });
 export const approveSchema = z.object({ version: z.int() });
 export const prepareSchema = z.object({});
+export const approveDocumentSchema = z.object({
+  approval: z.uuid(),
+  /** Of the content the client read. */
+  fingerprint: z.string().length(64),
+});
+
+export const explainInputSchema = z.object({
+  question: z.uuid(),
+  ask: z.string().trim().min(1).max(ASK_MAX),
+  /** What they asked just before, so "what do you mean?" makes sense. */
+  earlier: z
+    .array(z.object({ ask: z.string().max(ASK_MAX), answer: z.string().max(1_000) }))
+    .max(3)
+    .default([]),
+});
+export type ExplainInput = z.output<typeof explainInputSchema>;

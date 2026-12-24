@@ -1,12 +1,21 @@
 "use server";
 
 import { after } from "next/server";
+import { getProject } from "@/features/projects/queries";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { currentUser } from "@/server/auth";
 import type { MoveResult } from "../actions";
+import { explainQuestion } from "./explain";
 import { getInterview } from "./queries";
 import { run, status } from "./run";
-import { reopenSchema, respondSchema, reviseSchema, steerSchema } from "./schema";
+import {
+  explainInputSchema,
+  reopenSchema,
+  respondSchema,
+  reviseSchema,
+  steerSchema,
+} from "./schema";
 import { completeTurn, itemStates, learnFromEdit } from "./turn";
 
 /** Saves the response first, then chooses the next question. */
@@ -101,4 +110,27 @@ export async function steer(project: string, input: unknown): Promise<MoveResult
       }),
     ),
   }));
+}
+
+/** Explains a question before the client answers it. Nothing about the interview changes. */
+export async function explain(
+  project: string,
+  input: unknown,
+): Promise<{ status: "ok"; answer: string } | { status: "limited" | "signed_out" | "failed" }> {
+  try {
+    const user = await currentUser();
+    if (!user) return { status: "signed_out" };
+    const parsed = explainInputSchema.safeParse(input);
+    if (!parsed.success) return { status: "failed" };
+    const [found, interview] = await Promise.all([
+      getProject(user.supabase, String(project)),
+      getInterview(user.supabase, String(project)),
+    ]);
+    const question = interview?.questions.find(({ id }) => id === parsed.data.question);
+    if (!found || !question) return { status: "failed" };
+    return await explainQuestion(found, question, parsed.data);
+  } catch (error) {
+    log.error("interview.explain", { error });
+    return { status: "failed" };
+  }
 }

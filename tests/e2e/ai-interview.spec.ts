@@ -80,7 +80,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 4 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 5 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });
@@ -186,4 +186,40 @@ test("the question and the document fill a wide window", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await draft.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("a client asks what a question means, and nothing about their answer changes", async ({
+  page,
+}) => {
+  const { project } = await openedProject(page);
+  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  await box.fill("Half an answer");
+  await button(page, "Ask about this question").click();
+  const panel = page.getByRole("region", { name: "Ask about this question" });
+  const ask = panel.getByRole("textbox", { name: "What isn’t clear?" });
+  await expect(ask).toBeFocused();
+  await ask.fill("What is a business?");
+  // Enter asks. It must not send the answer.
+  await ask.press("Enter");
+  await expect(panel).toContainText("Explained: What is a business? (0 before)");
+  await expect(ask).toHaveValue("");
+  await panel.getByRole("button", { name: "Give me an example" }).click();
+  await expect(panel).toContainText("Explained: Give me an example (1 before)");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(button(page, "Ask about this question")).toBeFocused();
+  await expect(box).toHaveValue("Half an answer");
+  expect(await findings(project)).toEqual([]);
+  const { data } = await database().from("responses").select("id").eq("project_id", project);
+  expect(data).toEqual([]);
+
+  // It works for the next question, and when changing an earlier answer.
+  await button(page, "Save and continue").click();
+  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous question" }).click();
+  await expect(page.getByText("Changing an earlier answer")).toBeVisible();
+  await button(page, "Ask about this question").click();
+  await panel.getByRole("button", { name: "Say it more simply" }).click();
+  await expect(panel).toContainText("Explained: Say it more simply");
 });

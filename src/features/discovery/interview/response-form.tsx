@@ -10,6 +10,7 @@ import { readDraft, saveDraft } from "../drafts";
 import { MoveProblem } from "../move-problem";
 import { ANSWER_MAX } from "../schema";
 import { respond, revise, steer } from "./actions";
+import { AskAbout } from "./ask-about";
 import type { ResponseKind } from "./engine";
 import type { InterviewQuestion } from "./queries";
 import { Thinking } from "./thinking";
@@ -197,6 +198,7 @@ export function ResponseForm({
             {question.why}
           </p>
         ) : null}
+        <AskAbout key={`ask-${question.id}`} project={project} question={question.id} />
 
         <div key={question.id}>
           {question.suggestions.length > 0 ? (

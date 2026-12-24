@@ -1,37 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
-import type { MoveResult } from "../actions";
 import { MoveProblem } from "../move-problem";
+import { focusOn, useChange } from "./use-change";
 import { approveDiscovery, approveTopic, prepare, retireLine, writeLine } from "./review-actions";
-
-const focusOn = (id: string) => document.getElementById(id)?.focus();
-
-/** Runs one change at a time and then shows the page as it is now. */
-function useChange() {
-  const router = useRouter();
-  const [result, setResult] = useState<MoveResult | null>(null);
-  const [working, setWorking] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  function change(name: string, save: () => Promise<MoveResult>, done: () => void) {
-    if (pending) return;
-    setWorking(name);
-    setResult(null);
-    startTransition(async () => {
-      // A lost connection rejects instead of returning a result.
-      const next = await save().catch(() => ({ status: "failed" }) as const);
-      startTransition(() => {
-        if (next.status === "ok") done();
-        else setResult(next);
-        if (next.status === "ok" || next.status === "stale") router.refresh();
-      });
-    });
-  }
-  return { change, result, setResult, busy: (name: string) => pending && working === name };
-}
 
 /** Shown while answers are still being read. It asks for that work, then opens the review. */
 export function Preparing({ project }: { project: string }) {
