@@ -15,6 +15,8 @@ export const AI = {
   deadlineMs: 15_000,
   /** Replies usually take 1 to 6 seconds. Giving up on a stalled one leaves time to retry. */
   attemptMs: 10_000,
+  /** For long texts, such as suggestions. Within the 60 seconds a page may take. */
+  long: { deadlineMs: 50_000, attemptMs: 40_000 },
   /** One call, plus one retry. */
   maxAttempts: 2,
   /** A retry with less time than this would only fail again. */

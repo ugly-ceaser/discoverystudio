@@ -23,6 +23,10 @@ export const ITEM_STATES = [
 export type ItemState = (typeof ITEM_STATES)[number];
 
 export type Interview = {
+  /** The version of the questions this session started with. */
+  version: number;
+  /** What the client is building, such as "website". */
+  type: string | null;
   limits: Limits;
   /** Every question so far, in order. */
   asked: { category: string; item: string }[];
@@ -38,6 +42,13 @@ export const NEEDS_MORE: ItemState[] = ["partly", "unclear", "conflict"];
 const stateOf = (interview: Interview, item: Item) => interview.items[item.key] ?? "open";
 const isRelevant = ({ skippedCategories, notApplicable }: Interview, { key }: Category) =>
   !skippedCategories.includes(key) && !notApplicable.includes(key);
+
+/** Whether this session asks about an item: it began with it, and it fits the product. */
+const isAsked = ({ version, type }: Interview, { question, since = 0, types }: Item) =>
+  question !== undefined &&
+  version >= since &&
+  (!types || types.some((one) => one === (type ?? "not_sure")));
+const isRequired = (interview: Interview, item: Item) => item.must && isAsked(interview, item);
 
 /** The best question to ask in one category, or null when it is done or out of questions. */
 function targetIn(interview: Interview, category: Category): Target | null {
@@ -55,20 +66,30 @@ function targetIn(interview: Interview, category: Category): Target | null {
       other !== category &&
       isRelevant(interview, other) &&
       !asked.some((question) => question.category === other.key) &&
-      other.items.some((item) => item.must && stateOf(interview, item) === "open"),
+      other.items.some(
+        (item) => isRequired(interview, item) && stateOf(interview, item) === "open",
+      ),
   ).length;
   if (mine.length > 0 && left - 1 < waiting) return null;
 
   const mayClarify = mine.length - items.size < limits.clarifications;
   const ready = category.items.filter((item) => {
-    if (!item.question) return false;
+    if (!isAsked(interview, item)) return false;
     const state = stateOf(interview, item);
     if (items.has(item.key)) return mayClarify && (state === "open" || NEEDS_MORE.includes(state));
     return state === "open" || NEEDS_MORE.includes(state);
   });
-  // Finish what was started, then what we must learn, then what is useful.
-  const next =
-    ready.find((item) => items.has(item.key)) ?? ready.find((item) => item.must) ?? ready[0];
+  // Finish what was started, then what we must learn, then what is useful. When few
+  // questions are left, only what we must learn. Older sessions keep the order they had.
+  const essential = categories
+    .filter((other) => isRelevant(interview, other))
+    .flatMap((other) => other.items)
+    .filter((item) => isRequired(interview, item) && stateOf(interview, item) === "open").length;
+  const crowded = interview.version >= 3 && left <= essential;
+  const required = ready.find((item) => item.must && !items.has(item.key));
+  const next = crowded
+    ? required
+    : (ready.find((item) => items.has(item.key)) ?? required ?? ready[0]);
   return next
     ? { category: category.key, item: next.key, clarification: items.has(next.key) }
     : null;
@@ -115,7 +136,9 @@ export function categoryState(
 ): CategoryState {
   if (confirmed.includes(category.key)) return "CONFIRMED";
   if (interview.notApplicable.includes(category.key)) return "NOT_APPLICABLE";
-  const required = category.items.filter((item) => item.must).map((i) => stateOf(interview, i));
+  const required = category.items
+    .filter((item) => isRequired(interview, item))
+    .map((i) => stateOf(interview, i));
   if (required.every((state) => state === "not_applicable")) return "NOT_APPLICABLE";
   const all = category.items.map((item) => stateOf(interview, item));
   if (
@@ -137,7 +160,7 @@ export function openPoints(interview: Interview) {
       const state = stateOf(interview, item);
       if (state === "unsure") points.unsure.push(item.key);
       else if (state === "unresolved" || NEEDS_MORE.includes(state)) points.unclear.push(item.key);
-      else if (item.must && (state === "open" || state === "skipped"))
+      else if (isRequired(interview, item) && (state === "open" || state === "skipped"))
         points.notDiscussed.push(item.key);
     }
   }

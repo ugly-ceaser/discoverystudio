@@ -477,6 +477,8 @@ function remember(turn: Turn, learned: Learned) {
 
 export async function startInterview(project: string, user: string) {
   const rules: Interview = {
+    version: INTERVIEW_VERSION,
+    type: null,
     limits: LIMITS,
     asked: [],
     items: {},
@@ -487,6 +489,7 @@ export async function startInterview(project: string, user: string) {
   let next = prepared(nextTarget(rules)!);
   try {
     const turn = await gather(project, { questions: [] });
+    rules.type = turn.about.building;
     next = (await choose(turn, rules, { drafts: MAX_DRAFTS })).next ?? next;
   } catch (error) {
     log.error("interview.start", { error });

@@ -265,10 +265,20 @@ export async function ReviewScreen({
           {approvedAt ? (
             <div className="border-rule mt-5 border-t pt-5">
               <p className="leading-relaxed">
-                You approved this on {longDate(approvedAt)}. Your product document is ready for you
-                to read.
+                You approved this on {longDate(approvedAt)}. Next, see what we suggest for the
+                decisions nobody has asked you about. Nothing goes in unless you say so.
               </p>
-              <ButtonLink href={`${home}/document`} className="mt-4 min-h-13 w-full px-8 text-base">
+              <ButtonLink
+                href={`${home}/suggestions`}
+                className="mt-4 min-h-13 w-full px-8 text-base"
+              >
+                See our suggestions
+              </ButtonLink>
+              <ButtonLink
+                href={`${home}/document`}
+                variant="secondary"
+                className="mt-3 min-h-12 w-full"
+              >
                 Read your document
               </ButtonLink>
             </div>

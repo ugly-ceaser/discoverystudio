@@ -63,7 +63,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
 
   await page.getByRole("radio", { name: "Second option" }).check();
   await button(page, "Save and continue").click();
-  await expect(about(page, "audience.who")).toBeVisible();
+  await expect(about(page, "business.people")).toBeVisible();
   // Only words the client wrote are highlighted.
   await expect(draft).toContainText("You chose: Second option");
   await expect(draft.locator("mark")).toHaveCount(0);
@@ -87,7 +87,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 6 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 9 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });

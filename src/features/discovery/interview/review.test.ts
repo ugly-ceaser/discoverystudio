@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { LIMITS } from "./categories";
+import { INTERVIEW_VERSION, LIMITS } from "./categories";
 import type { Interview, ItemState } from "./engine";
 import type { LoadedInterview } from "./queries";
 import { missedAnswers, reviewTopics, toConflicts, type ReviewLine } from "./review";
@@ -16,6 +16,8 @@ const line = (id: string, change: Partial<ReviewLine> = {}): ReviewLine => ({
   ...change,
 });
 const rules = (items: Record<string, ItemState> = {}, notApplicable: string[] = []): Interview => ({
+  version: INTERVIEW_VERSION,
+  type: "web_app",
   limits: LIMITS,
   asked: [],
   items,

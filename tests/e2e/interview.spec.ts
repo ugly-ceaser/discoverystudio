@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { LIMITS } from "../../src/features/discovery/interview/categories";
+import { INTERVIEW_VERSION, LIMITS } from "../../src/features/discovery/interview/categories";
 import {
   nextTarget,
   preparedQuestion,
@@ -25,6 +25,9 @@ test.beforeEach(async ({ page }) => {
 /** The prepared questions, in the order a client who answers everything meets them. */
 const questions = (() => {
   const interview: Interview = {
+    version: INTERVIEW_VERSION,
+    // The type that finishSetup chooses.
+    type: "mobile_app",
     limits: LIMITS,
     asked: [],
     items: {},

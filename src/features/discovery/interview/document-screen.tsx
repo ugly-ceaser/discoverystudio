@@ -48,6 +48,7 @@ export async function DocumentScreen({
   if (!show && !now) redirect(interview.state === "review" ? `${home}/review` : home);
 
   const content = show?.content ?? now!.content;
+  const undecided = content.open.some(({ why }) => why === "waiting" || why === "not_prepared");
   const cannotPrint = "We can’t make a PDF yet in the alphabet you wrote in.";
   const sample =
     show && freePdf() && canMakePdf(show.content) ? (
@@ -117,6 +118,18 @@ export async function DocumentScreen({
                 who will build it.
                 {newest ? " It changed since you last approved it." : ""}
               </p>
+              {undecided ? (
+                <p className="bg-clay-wash mt-4 rounded-md px-5 py-4 leading-relaxed">
+                  You haven’t decided on all of our suggestions. Those stay open questions until you
+                  do.{" "}
+                  <Link
+                    href={`${home}/suggestions`}
+                    className="text-clay font-semibold underline underline-offset-4"
+                  >
+                    See our suggestions
+                  </Link>
+                </p>
+              ) : null}
               <ApproveDocument
                 project={project.id}
                 approval={now!.approval}
@@ -128,19 +141,28 @@ export async function DocumentScreen({
             </>
           )}
           {!show || current ? (
-            <ButtonLink
-              href={`${home}/review`}
-              variant="secondary"
-              className="mt-4 min-h-12 w-full"
-            >
-              Change something
-            </ButtonLink>
+            <>
+              <ButtonLink
+                href={`${home}/review`}
+                variant="secondary"
+                className="mt-4 min-h-12 w-full"
+              >
+                Change something
+              </ButtonLink>
+              <Link
+                href={`${home}/suggestions`}
+                className="text-pine mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              >
+                Change what you decided on our suggestions
+              </Link>
+            </>
           ) : null}
           <nav aria-label="In this document" className="border-rule mt-6 border-t pt-4">
             <h3 className="text-base">In this document</h3>
             <ul className="mt-1">
-              {contentsOf(content).map(({ id, title }) => (
+              {contentsOf(content).map(({ id, title, opens }) => (
                 <li key={id}>
+                  {opens ? <p className="text-muted pt-3 text-sm">{opens}</p> : null}
                   <a
                     href={`#${id}`}
                     className="flex min-h-11 items-center py-1 underline-offset-4 hover:underline xl:min-h-9"

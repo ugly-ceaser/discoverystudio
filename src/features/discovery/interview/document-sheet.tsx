@@ -1,7 +1,14 @@
-import type { ReactNode } from "react";
+import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { longDate } from "@/lib/date";
-import { factsOf, openReasons, type DocumentContent } from "./document";
+import {
+  contentsOf,
+  factsOf,
+  openReasons,
+  sectionsIn,
+  type DocumentContent,
+  type DocumentSection,
+} from "./document";
 
 type Quotes = DocumentContent["open"][number]["quotes"];
 
@@ -30,96 +37,111 @@ function Source({ quotes, linked = true }: { quotes: Quotes; linked?: boolean })
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+const row = "border-rule grid gap-x-10 gap-y-3 border-t py-4 @3xl:grid-cols-[3fr_2fr]";
+
+/** One line: the requirement, and beside it where it comes from. */
+function Line({ line }: { line: DocumentSection["lines"][number] }) {
+  const { ref, about, text, asked, own, quotes, suggested, changed, means, from } = line;
   return (
-    <section aria-labelledby={id} className="border-pine mt-12 border-t-2 pt-5">
-      <h2 id={id} className="scroll-mt-6 text-2xl @3xl:text-3xl">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <li className={row}>
+      <div className="flex min-w-0 gap-4">
+        <span className="text-muted w-11 shrink-0 pt-0.5 text-sm tabular-nums">{ref}</span>
+        <div className="min-w-0">
+          <p className="text-muted text-sm">{about}</p>
+          {asked ? <p className="mt-0.5">{asked}</p> : null}
+          <p className="mt-0.5 leading-snug font-semibold break-words whitespace-pre-wrap @3xl:text-lg">
+            {text}
+          </p>
+        </div>
+      </div>
+      <div className="min-w-0 pl-15 @3xl:pt-5 @3xl:pl-0">
+        {suggested ? (
+          <div className="text-sm leading-relaxed">
+            <p className="text-clay font-semibold">
+              Suggested by us, {changed ? "reworded and accepted" : "accepted"} by the client
+            </p>
+            {means ? <p className="mt-1 break-words">{means}</p> : null}
+            {from && from.length > 0 ? (
+              <p className="text-muted mt-1">Follows from {from.join(", ")}</p>
+            ) : null}
+          </div>
+        ) : own ? (
+          <p className="text-muted text-sm">Written by the client in the review.</p>
+        ) : (
+          <Source quotes={quotes} />
+        )}
+      </div>
+    </li>
   );
 }
 
-export function DocumentSheet({
+/** What the app itself puts into a section. */
+function Block({
+  block,
   content,
-  version,
   approvedAt,
+  version,
 }: {
+  block: NonNullable<DocumentSection["block"]>;
   content: DocumentContent;
-  version: number;
-  /** Null while it waits for the client's approval. */
   approvedAt: string | null;
+  version: number;
 }) {
-  const { name, idea, topics, open, leftOut, answers } = content;
-  return (
-    <article className="folded @container bg-white px-5 pt-9 pb-14 sm:px-10 2xl:px-16 2xl:pt-14">
-      <div className="flex flex-wrap items-center gap-3 pr-8">
-        <p className="font-semibold">Product requirements document</p>
-        {approvedAt ? (
-          <Badge tone="confirmed">Approved {longDate(approvedAt)}</Badge>
-        ) : (
-          <Badge tone="suggested">Waiting for your approval</Badge>
-        )}
-      </div>
-      <h1 className="mt-3 text-4xl leading-[1.05] break-words @3xl:text-6xl">{name}</h1>
-      <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4">
-        {factsOf(content, version).map(({ label, value }) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-muted text-sm">{label}</dt>
-            <dd className="font-semibold break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <Section id="doc-idea" title="The idea">
-        <blockquote className="mt-4 max-w-3xl text-lg leading-relaxed break-words whitespace-pre-wrap">
-          <mark className="marker">{idea}</mark>
-        </blockquote>
-      </Section>
-
-      {topics.map(({ key, number, title, lines }) => (
-        <Section key={key} id={`doc-${key}`} title={`${number}. ${title}`}>
-          <ul className="mt-4">
-            {lines.map(({ id, ref, about, text, asked, own, quotes }) => (
-              <li
-                key={id}
-                className="border-rule grid gap-x-10 gap-y-3 border-t py-4 @3xl:grid-cols-[3fr_2fr]"
-              >
-                <div className="flex min-w-0 gap-4">
-                  <span className="text-muted w-9 shrink-0 pt-0.5 text-sm tabular-nums">{ref}</span>
-                  <div className="min-w-0">
-                    <p className="text-muted text-sm">{about}</p>
-                    {asked ? <p className="mt-0.5">{asked}</p> : null}
-                    <p className="mt-0.5 leading-snug font-semibold break-words whitespace-pre-wrap @3xl:text-lg">
-                      {text}
-                    </p>
-                  </div>
-                </div>
-                <div className="min-w-0 pl-13 @3xl:pt-5 @3xl:pl-0">
-                  {own ? (
-                    <p className="text-muted text-sm">Written by the client in the review.</p>
-                  ) : (
-                    <Source quotes={quotes} />
-                  )}
-                </div>
+  const { idea, open, leftOut, answers, history = [], omitted = [] } = content;
+  switch (block) {
+    case "information":
+      return (
+        <>
+          <ul className="mt-4 grid gap-1">
+            {history.map((one) => (
+              <li key={one.version}>
+                Version {one.version}, approved {longDate(one.approvedAt)}
               </li>
             ))}
+            <li className="font-semibold">
+              Version {version},{" "}
+              {approvedAt ? `approved ${longDate(approvedAt)}` : "waiting for approval"}
+            </li>
           </ul>
-        </Section>
-      ))}
-
-      {open.length > 0 ? (
-        <Section id="doc-open" title="Open questions">
+          {omitted.length > 0 ? (
+            <p className="mt-4 max-w-prose leading-relaxed">
+              Section numbers are the same in every document. These have nothing to say about this
+              product, so they are left out: {omitted.join("; ")}.
+            </p>
+          ) : null}
+        </>
+      );
+    case "contents":
+      return (
+        <ul className="mt-4 gap-x-10 @3xl:columns-2">
+          {contentsOf(content).map(({ id, title, opens }) => (
+            <li key={id} className="break-inside-avoid">
+              {opens ? <p className="text-muted pt-3 text-sm">{opens}</p> : null}
+              <a
+                href={`#${id}`}
+                className="inline-flex min-h-8 items-center underline-offset-4 hover:underline"
+              >
+                {title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      );
+    case "idea":
+      return (
+        <blockquote className="mt-4 mb-6 max-w-3xl text-lg leading-relaxed break-words whitespace-pre-wrap">
+          <mark className="marker">{idea}</mark>
+        </blockquote>
+      );
+    case "open":
+      return (
+        <>
           <p className="mt-2 max-w-prose">
             These are not requirements. They need an answer before or during the build.
           </p>
           <ul className="mt-4">
             {open.map(({ topic, about, why, detail, quotes }, index) => (
-              <li
-                key={index}
-                className="border-rule grid gap-x-10 gap-y-3 border-t py-4 @3xl:grid-cols-[3fr_2fr]"
-              >
+              <li key={index} className={row}>
                 <div className="min-w-0">
                   <p className="text-muted text-sm">{topic}</p>
                   <p className="mt-0.5 leading-snug font-semibold break-words">{about}</p>
@@ -132,33 +154,30 @@ export function DocumentSheet({
               </li>
             ))}
           </ul>
-        </Section>
-      ) : null}
-
-      {leftOut.length > 0 ? (
-        <Section id="doc-left-out" title="Not part of this product">
-          <ul className="mt-4">
-            {leftOut.map(({ title, reason, quotes }) => (
-              <li
-                key={title}
-                className="border-rule grid gap-x-10 gap-y-3 border-t py-4 @3xl:grid-cols-[3fr_2fr]"
-              >
-                <div className="min-w-0">
-                  <p className="leading-snug font-semibold break-words">{title}</p>
-                  <p className="mt-1 break-words">
-                    {reason ?? "The client said this doesn’t apply."}
-                  </p>
-                </div>
-                <Source quotes={quotes} linked={false} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {answers.length > 0 ? (
-        <Section id="doc-answers" title="The client’s answers">
-          <p className="mt-2 max-w-prose">In full, for every answer the requirements rest on.</p>
+        </>
+      );
+    case "left_out":
+      return (
+        <ul className="mt-4">
+          {leftOut.map(({ title, reason, quotes }) => (
+            <li key={title} className={row}>
+              <div className="min-w-0">
+                <p className="leading-snug font-semibold break-words">{title}</p>
+                <p className="mt-1 break-words">
+                  {reason ?? "The client said this doesn’t apply."}
+                </p>
+              </div>
+              <Source quotes={quotes} linked={false} />
+            </li>
+          ))}
+        </ul>
+      );
+    case "answers":
+      return (
+        <>
+          <p className="mt-2 max-w-prose">
+            The client’s answers in full, for every answer the requirements rest on.
+          </p>
           <ol className="mt-4">
             {answers.map(({ number, question, chosen, text }) => (
               <li
@@ -185,8 +204,71 @@ export function DocumentSheet({
               </li>
             ))}
           </ol>
-        </Section>
-      ) : null}
+        </>
+      );
+  }
+}
+
+export function DocumentSheet({
+  content,
+  version,
+  approvedAt,
+}: {
+  content: DocumentContent;
+  version: number;
+  /** Null while it waits for the client's approval. */
+  approvedAt: string | null;
+}) {
+  const { name } = content;
+  return (
+    <article className="folded @container bg-white px-5 pt-9 pb-14 sm:px-10 2xl:px-16 2xl:pt-14">
+      <div className="flex flex-wrap items-center gap-3 pr-8">
+        <p className="font-semibold">Product requirements document</p>
+        {approvedAt ? (
+          <Badge tone="confirmed">Approved {longDate(approvedAt)}</Badge>
+        ) : (
+          <Badge tone="suggested">Waiting for your approval</Badge>
+        )}
+      </div>
+      <h1 className="mt-3 text-4xl leading-[1.05] break-words @3xl:text-6xl">{name}</h1>
+      <dl className="mt-7 flex flex-wrap gap-x-12 gap-y-4">
+        {factsOf(content, version).map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted text-sm">{label}</dt>
+            <dd className="font-semibold break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {sectionsIn(content).map(({ id, heading, opens, lines, block, undecided }) => (
+        <Fragment key={id}>
+          {opens ? <p className="text-muted mt-16 -mb-6 font-semibold">{opens}</p> : null}
+          <section aria-labelledby={id} className="border-pine mt-12 border-t-2 pt-5">
+            <h2 id={id} className="scroll-mt-6 text-2xl @3xl:text-3xl">
+              {heading}
+            </h2>
+            {block ? (
+              <Block block={block} content={content} approvedAt={approvedAt} version={version} />
+            ) : null}
+            {lines.length > 0 ? (
+              <ul className="mt-4">
+                {lines.map((line) => (
+                  <Line key={line.id} line={line} />
+                ))}
+              </ul>
+            ) : null}
+            {undecided ? (
+              <p className="mt-3 max-w-prose">
+                Still to be decided. See{" "}
+                <a href="#doc-open" className="text-pine underline underline-offset-4">
+                  the unresolved questions
+                </a>
+                .
+              </p>
+            ) : null}
+          </section>
+        </Fragment>
+      ))}
     </article>
   );
 }

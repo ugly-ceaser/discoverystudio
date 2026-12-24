@@ -15,7 +15,7 @@ export async function getInterview(supabase: Client, projectId: string) {
   const [session, questions, items, skips] = await Promise.all([
     supabase
       .from("discovery_sessions")
-      .select("state, version, limits, skipped_topics, checked_at")
+      .select("state, version, bank_version, projects(type), limits, skipped_topics, checked_at")
       .eq("project_id", projectId)
       .gte("bank_version", 2)
       .maybeSingle(),
@@ -62,6 +62,8 @@ export async function getInterview(supabase: Client, projectId: string) {
     },
   );
   const rules: Interview = {
+    version: session.data.bank_version,
+    type: session.data.projects?.type ?? null,
     limits: session.data.limits as Limits,
     asked: all.map(({ category, item }) => ({ category, item })),
     items: Object.fromEntries(items.data!.map(({ item, state }) => [item, state as ItemState])),

@@ -3,43 +3,51 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
+import type { MoveResult } from "../actions";
 import { MoveProblem } from "../move-problem";
 import { focusOn, useChange } from "./use-change";
 import { approveDiscovery, approveTopic, prepare, retireLine, writeLine } from "./review-actions";
 
-/** Shown while answers are still being read. It asks for that work, then opens the review. */
-export function Preparing({ project }: { project: string }) {
+/** Asks for slow work once, then shows the page it was for. */
+export function Working({
+  work,
+  title,
+  text,
+  failed,
+  children,
+}: {
+  work: () => Promise<MoveResult>;
+  title: string;
+  text: string;
+  failed: string;
+  /** Another way on when it did not work. */
+  children?: ReactNode;
+}) {
   const { change, result } = useChange();
   const started = useRef(false);
-  const begin = () =>
-    change(
-      "prepare",
-      () => prepare(project),
-      () => {},
-    );
+  const begin = () => change("work", work, () => {});
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     begin();
   });
-  const failed = result !== null && result.status !== "stale";
   return (
     <div className="max-w-2xl">
-      <h1 className="text-3xl leading-tight sm:text-5xl">Getting your review ready</h1>
-      {failed ? (
+      <h1 className="text-3xl leading-tight sm:text-5xl">{title}</h1>
+      {result !== null && result.status !== "stale" ? (
         <>
           <p role="alert" className="mt-4 text-lg leading-relaxed">
-            Your answers are safe, but we couldn’t get the review ready.
+            {failed}
           </p>
-          <Button onClick={begin} className="mt-6">
-            Try again
-          </Button>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button onClick={begin}>Try again</Button>
+            {children}
+          </div>
         </>
       ) : (
         <>
           <p role="status" className="mt-4 text-lg leading-relaxed">
-            We’re reading your answers once more and checking that they fit together. This can take
-            up to a minute.
+            {text}
           </p>
           <div aria-hidden className="mt-8 grid gap-4">
             {["w-full", "w-10/12", "w-11/12", "w-7/12"].map((width, index) => (
@@ -55,6 +63,16 @@ export function Preparing({ project }: { project: string }) {
     </div>
   );
 }
+
+/** Shown while answers are still being read. */
+export const Preparing = ({ project }: { project: string }) => (
+  <Working
+    work={() => prepare(project)}
+    title="Getting your review ready"
+    text="We’re reading your answers once more and checking that they fit together. This can take up to a minute."
+    failed="Your answers are safe, but we couldn’t get the review ready."
+  />
+);
 
 type Place = { project: string; item: string; topic: string };
 
@@ -134,7 +152,7 @@ function WriteForm({
 }
 
 /** Opens a form in place of its button, and gives the keyboard back when it closes. */
-function useOpen() {
+export function useOpen() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);

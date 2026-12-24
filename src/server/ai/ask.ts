@@ -27,6 +27,8 @@ export type AiRequest<T extends z.ZodType> = {
   /** Fewer attempts or less time than usual, when a caller has its own limits. */
   maxAttempts?: number;
   deadlineMs?: number;
+  /** For long texts that nobody waits on between two questions. */
+  long?: boolean;
 };
 
 export type AiFailure = "off" | "too_long" | "budget" | Exclude<Outcome, "ok">;
@@ -53,7 +55,10 @@ export async function askAi<T extends z.ZodType>(
   const model = AI.models[request.model ?? "luna"];
   const ledger = deps.ledger ?? database;
   const started = performance.now();
-  const deadline = Math.min(request.deadlineMs ?? AI.deadlineMs, AI.deadlineMs);
+  const deadline = Math.min(
+    request.deadlineMs ?? Infinity,
+    request.long ? AI.long.deadlineMs : AI.deadlineMs,
+  );
   const timeLeft = () => deadline - (performance.now() - started);
   let attempts = 0;
   const fail = (reason: AiFailure) => ({ ok: false, reason, attempts }) as const;
@@ -90,7 +95,13 @@ export async function askAi<T extends z.ZodType>(
       attempts = attempt;
 
       const sent = performance.now();
-      const result = await send(client, request, model, format, Math.min(AI.attemptMs, timeLeft()));
+      const result = await send(
+        client,
+        request,
+        model,
+        format,
+        Math.min(request.long ? AI.long.attemptMs : AI.attemptMs, timeLeft()),
+      );
       const latency = performance.now() - sent;
       try {
         await ledger.settle(id, {

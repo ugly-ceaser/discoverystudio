@@ -74,6 +74,18 @@ const replies = {
       conflicts: first && second ? [{ first, second, problem: "Is it free, or paid?" }] : [],
     };
   },
+  suggest: ({ approved, sections, already }) => ({
+    suggestions: sections
+      .filter(({ section }) => !already.some((one) => one.section === section))
+      .slice(0, 2)
+      .map(({ section, title }) => ({
+        section,
+        title: `About ${title}`,
+        statement: `Suggested for ${section}: follow ${approved[0].line}`,
+        means: `This is what ${section} means for you.`,
+        based_on: [1],
+      })),
+  }),
   write_summary: ({ project, topics }) => ({
     intro: `${project.name} in short.`,
     paragraphs: topics.map(({ topic, facts }) => ({

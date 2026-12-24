@@ -11,6 +11,7 @@ export function DiscoveryStatus({
   topics = [],
   canAnswerMore = false,
   reviewable = false,
+  documented = false,
   idea,
 }: {
   project: string;
@@ -20,6 +21,8 @@ export function DiscoveryStatus({
   canAnswerMore?: boolean;
   /** False for sessions with the old questions, which have no review. */
   reviewable?: boolean;
+  /** Whether the client approved a document before. */
+  documented?: boolean;
   /** The client's own words, shown while the first question is written from them. */
   idea?: string;
 }) {
@@ -84,12 +87,23 @@ export function DiscoveryStatus({
         ) : null,
     },
     approved: {
-      title: "You approved what we understood",
-      text: "Next, read your product document as a whole and approve it.",
+      title: documented ? "You have an approved document" : "You approved what we understood",
+      text: documented
+        ? "Read it, or see whether anything changed since you approved it."
+        : "Next, decide on what we suggest. Then read your product document as a whole and approve it.",
       action: (
         <div className="grid gap-3">
+          {documented ? null : (
+            <ButtonLink
+              href={`/projects/${project}/suggestions`}
+              className="min-h-13 w-full px-8 text-base"
+            >
+              See our suggestions
+            </ButtonLink>
+          )}
           <ButtonLink
             href={`/projects/${project}/document`}
+            variant={documented ? "primary" : "secondary"}
             className="min-h-13 w-full px-8 text-base"
           >
             Read your document

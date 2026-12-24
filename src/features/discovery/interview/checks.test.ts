@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS } from "./categories";
+import { INTERVIEW_VERSION, LIMITS } from "./categories";
 import { draftProblems, findQuote, learn, toQuestion, type Said } from "./checks";
 import type { Interview } from "./engine";
 import type { Draft, Reading } from "./prompts";
@@ -21,6 +21,8 @@ describe("quotes", () => {
 });
 
 const interview = (change: Partial<Interview> = {}): Interview => ({
+  version: INTERVIEW_VERSION,
+  type: "web_app",
   limits: LIMITS,
   asked: [
     { category: "business", item: "business.what" },

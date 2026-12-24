@@ -82,6 +82,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               topics={progress(interview.rules, interview.open?.category ?? null)}
               canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
               reviewable
+              documented={documents.length > 0}
             />
           ) : old ? (
             <DiscoveryStatus

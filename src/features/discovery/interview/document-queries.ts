@@ -6,6 +6,8 @@ import type { createClient } from "@/lib/supabase/server";
 import { buildDocument, type DocumentContent } from "./document";
 import type { LoadedInterview } from "./queries";
 import { getReview } from "./review";
+import { getSuggestions, missingParts } from "./suggestions";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 type Project = NonNullable<Awaited<ReturnType<typeof getProject>>>;
@@ -42,17 +44,45 @@ export async function assembleDocument(project: Project, interview: LoadedInterv
   if (interview.state !== "approved") return null;
   const { approval, topics, ready } = await getReview(project.id, interview);
   if (!approval || !ready) return null;
-  const content = buildDocument(project, interview, topics, approval.approved_at);
+  // The interview was read as this person, so the project is theirs.
+  const admin = createAdminClient();
+  const [suggestions, missing, versions] = await Promise.all([
+    getSuggestions(admin, project.id),
+    missingParts(approval.id),
+    admin
+      .from("documents")
+      .select("version, approved_at")
+      .eq("project_id", project.id)
+      .order("version"),
+  ]);
+  if (versions.error) throw new Error(`Could not load the versions: ${versions.error.message}`);
+  const content = buildDocument(project, interview, topics, approval.approved_at, {
+    suggestions,
+    missing,
+    history: versions.data.map(({ version, approved_at }) => ({
+      version,
+      approvedAt: approved_at,
+    })),
+  });
   return { approval: approval.id, content, fingerprint: fingerprintOf(content) };
 }
 
-/** Whether a saved version still says what the project says now. The wording is tied to its approval. */
+/** What was decided. Titles and history may change without anyone deciding anything. */
+const decided = ({ topics, open }: DocumentContent) =>
+  JSON.stringify([
+    topics.flatMap(({ lines }) => lines.map(({ id, text }) => [id, text])).sort(),
+    open.filter(({ why }) => why === "waiting" || why === "not_prepared").length,
+  ]);
+
+/** Whether a saved version still says what the project says now. */
 export const isCurrent = (
   saved: { approval_id: string },
   content: DocumentContent,
   now: { approval: string; content: DocumentContent },
 ) =>
   saved.approval_id === now.approval &&
+  content.format === now.content.format &&
+  decided(content) === decided(now.content) &&
   (["name", "building", "company", "role"] as const).every(
     (key) => content[key] === now.content[key],
   );

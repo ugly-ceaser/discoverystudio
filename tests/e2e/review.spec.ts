@@ -173,12 +173,14 @@ test("the client reads the document, approves it, and keeps every version", asyn
   const sheet = page.getByRole("article");
   await expect(sheet.getByRole("heading", { level: 1 })).toHaveText("Clinic booking");
   await expect(sheet).toContainText("Waiting for your approval");
-  const business = sheet.getByRole("region", { name: "1. Business overview" });
+  const business = sheet.getByRole("region", { name: "4. Product overview" });
   await expect(business).toContainText("Understood: We run a clinic");
-  await expect(business.locator("mark")).toHaveText("We run a clinic");
+  await expect(business.locator("mark").last()).toHaveText("We run a clinic");
   // What is unclear is an open question, never a requirement.
   await expect(business).not.toContainText("vague hope");
-  await expect(sheet.getByRole("region", { name: "Open questions" })).toContainText("vague hope");
+  await expect(
+    sheet.getByRole("region", { name: "37. Assumptions and unresolved questions" }),
+  ).toContainText("vague hope");
   await business.getByRole("link", { name: "Answer 1" }).click();
   await expect(page.locator("#answer-1")).toBeInViewport();
   await expectAccessible(page);
@@ -234,6 +236,85 @@ test("the client reads the document, approves it, and keeps every version", asyn
   await expect(page.getByRole("link", { name: /^Version 1,/ })).toBeVisible();
 });
 
+test("a client decides which suggestions go into the document", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openReview(page, "Online booking [ai]", ["We run a clinic"]);
+  const { project } = await openedProject(page);
+  // Suggestions follow from approved lines, so the approval comes first.
+  await page.goto(`/projects/${project}/suggestions`);
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+  await button(page, /^This is right/).click();
+  await button(page, "Approve everything").click();
+  await page.getByRole("link", { name: "See our suggestions" }).click();
+  await expect(page.getByRole("heading", { name: "What we’d suggest" })).toBeVisible();
+  await expectAccessible(page);
+
+  const what = topic(page, "What people will be able to do");
+  const [summary, scope] = [what.getByRole("listitem").nth(0), what.getByRole("listitem").nth(1)];
+  await expect(summary).toContainText("This is what summary means for you.");
+  await summary.getByRole("button", { name: "Change it" }).click();
+  await expect(summary.getByRole("textbox")).toBeFocused();
+  await summary.getByRole("textbox").fill(" ");
+  await summary.getByRole("button", { name: "Include my version" }).click();
+  await expect(summary.getByText("Write what it should say.")).toBeVisible();
+  await summary.getByRole("textbox").fill("Our own short summary");
+  await summary.getByRole("button", { name: "Include my version" }).click();
+  await expect(summary.getByText("Included", { exact: true })).toBeVisible();
+  await expect(summary).toContainText("Our own short summary");
+  await scope.getByRole("button", { name: "Leave it out" }).click();
+  await expect(scope.getByText("Left out", { exact: true })).toBeVisible();
+  const safe = topic(page, "Keeping it safe and running");
+  await safe.getByRole("button", { name: /^Include the rest of these/ }).click();
+  await expect(safe.getByText("Included", { exact: true })).toHaveCount(2);
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Read your document" }).click();
+  const sheet = page.getByRole("article");
+  const section = (name: string) => sheet.getByRole("region", { name });
+  await expect(section("3. Executive summary")).toContainText("Our own short summary");
+  await expect(section("3. Executive summary")).toContainText(
+    "Suggested by us, reworded and accepted by the client",
+  );
+  await expect(section("28. Security and privacy")).toContainText("Suggested for security");
+  await expect(section("28. Security and privacy")).toContainText(
+    "Suggested by us, accepted by the client",
+  );
+  // Yellow stays for the client's own words.
+  await expect(section("28. Security and privacy").locator("mark")).toHaveCount(0);
+  await expect(sheet).not.toContainText("Suggested for scope");
+  // Nobody decided on these, so they are questions and not requirements.
+  await expect(sheet).not.toContainText("Suggested for acceptance");
+  await expect(section("37. Assumptions and unresolved questions")).toContainText(
+    "About Acceptance criteria",
+  );
+  await expect(approval(page)).toContainText("You haven’t decided on all of our suggestions.");
+  await expectAccessible(page);
+  await button(page, "Approve this document").click();
+  await expect(approval(page)).toContainText("You approved version 1");
+
+  // Another decision makes a new version to approve.
+  await page.getByRole("link", { name: "Change what you decided on our suggestions" }).click();
+  await scope.getByRole("button", { name: "Include it after all" }).click();
+  await expect(scope.getByText("Included", { exact: true })).toBeVisible();
+  await page.goto(`/projects/${project}/document`);
+  await expect(approval(page)).toContainText("It changed since you last approved it.");
+  await expect(section("10. Product scope")).toContainText("Suggested for scope");
+});
+
+test("without AI, the client can go on without suggestions", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking", ["We run a clinic"]);
+  await button(page, /^This is right/).click();
+  await button(page, "Approve everything").click();
+  await page.getByRole("link", { name: "See our suggestions" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Go to your document without them" }).click();
+  await expect(
+    page.getByRole("region", { name: "37. Assumptions and unresolved questions" }),
+  ).toContainText("Not worked out yet");
+});
+
 test("nobody else can open a document", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await openReview(page, "Online booking [ai]", ["We run a clinic"]);
@@ -256,6 +337,8 @@ test("nobody else can open a document", async ({ page, browser }) => {
   await expect(other.getByRole("article")).toHaveCount(0);
   await expect(other.getByText("We run a clinic")).toHaveCount(0);
   expect((await other.request.get(pdf)).status()).toBe(404);
+  await other.goto(page.url().replace("/document", "/suggestions"));
+  await expect(other.getByRole("heading", { name: /suggest/ })).toHaveCount(0);
   const visitor = await browser.newContext();
   expect((await visitor.request.get(pdf)).headers()["content-type"]).not.toContain("pdf");
 });

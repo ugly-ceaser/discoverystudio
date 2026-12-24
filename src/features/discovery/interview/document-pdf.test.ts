@@ -68,6 +68,90 @@ describe("makePdf", () => {
     expect(outline.map(({ title }) => title)).toContain("Open questions");
   });
 
+  it("follows the master structure, and marks what we suggested", async () => {
+    const [topic] = content().topics;
+    const { all, outline } = await read(
+      content({
+        format: 2,
+        history: [{ version: 1, approvedAt: "2026-12-24T00:00:00Z" }],
+        omitted: ["38. Risks and considerations"],
+        topics: [
+          {
+            key: "information",
+            number: "1",
+            title: "Document information",
+            part: "Front matter",
+            block: "information",
+            lines: [],
+          },
+          {
+            key: "contents",
+            number: "2",
+            title: "Table of contents",
+            part: "Front matter",
+            block: "contents",
+            lines: [],
+          },
+          { ...topic!, number: "4", part: "Part 1", block: "idea" },
+          {
+            key: "testing",
+            number: "35",
+            title: "Testing",
+            part: "Part 5",
+            lines: [
+              {
+                ...topic!.lines[0]!,
+                id: "s",
+                ref: "35.1",
+                text: "Two people try it.",
+                quotes: [],
+                suggested: true,
+                means: "You need an afternoon.",
+                from: ["4.1"],
+              },
+            ],
+          },
+          {
+            key: "vision",
+            number: "36",
+            title: "Dependencies",
+            part: "Part 5",
+            lines: [],
+            undecided: true,
+          },
+          {
+            key: "open",
+            number: "37",
+            title: "Unresolved questions",
+            part: "Part 5",
+            block: "open",
+            lines: [],
+          },
+        ],
+      }),
+    );
+    expect(outline.map(({ title }) => title)).toEqual([
+      "1. Document information",
+      "2. Table of contents",
+      "4. Business overview",
+      "35. Testing",
+      "36. Dependencies",
+      "37. Unresolved questions",
+    ]);
+    for (const words of [
+      "Version 1, approved 24 December 2026",
+      "Version 2, approved 25 December 2026",
+      "left out: 38. Risks and considerations",
+      "Online booking for my clinic",
+      "Suggested by us, accepted by the client",
+      "You need an afternoon.",
+      "Follows from 4.1",
+      "Still to be decided.",
+      "The wanted result",
+    ])
+      expect(all).toContain(words);
+  });
+
   it("never leaves a title alone at the bottom of a page", async () => {
     // Topics of different lengths, so that some titles fall near the end of a page.
     const [topic] = content().topics;

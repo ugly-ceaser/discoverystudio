@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResult } from "@/server/ai/ask";
-import { categories, LIMITS } from "./categories";
+import { categories, INTERVIEW_VERSION, LIMITS } from "./categories";
 import type { Interview, ItemState } from "./engine";
 import type { Draft } from "./prompts";
 import type { InterviewQuestion, LoadedInterview } from "./queries";
@@ -97,6 +97,8 @@ function loaded(
     open: null,
     skips: [],
     rules: {
+      version: INTERVIEW_VERSION,
+      type: "web_app",
       limits: LIMITS,
       asked: questions.map(({ category, item }) => ({ category, item })),
       items: {},
@@ -203,7 +205,7 @@ describe("a turn", () => {
     });
     await completeTurn("p", "u", loaded());
     expect(settled().p_items["business.why_now"]).toBe("unresolved");
-    expect(settled().p_next!.item).toBe("audience.who");
+    expect(settled().p_next!.item).toBe("business.people");
   });
 
   it.each(["timeout", "rejected", "off", "budget"])(

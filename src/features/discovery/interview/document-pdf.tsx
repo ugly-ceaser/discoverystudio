@@ -14,7 +14,14 @@ import {
 import { Children, isValidElement, type ReactNode } from "react";
 import { longDate } from "@/lib/date";
 import { canPrint, fontFor, plainEmoji } from "@/server/pdf/fonts";
-import { contentsOf, factsOf, openReasons, type DocumentContent } from "./document";
+import {
+  contentsOf,
+  factsOf,
+  openReasons,
+  sectionsIn,
+  type DocumentContent,
+  type DocumentSection,
+} from "./document";
 
 /** The approved PRD as a branded PDF. The same version always gives the same words. */
 
@@ -50,6 +57,7 @@ const css = StyleSheet.create({
   main: { flex: 3 },
   side: { flex: 2, fontSize: 8.5 },
   small: { fontSize: 8.5, color: color.muted },
+  number: { fontSize: 8.5, color: color.muted, width: 32 },
   strong: { fontWeight: 700, fontSize: 10.5 },
   marker: { backgroundColor: color.highlight },
   footer: {
@@ -102,15 +110,27 @@ const Row = ({ size, children, id }: { size: number; children: ReactNode; id?: s
 const lengthOf = (text: string, quotes: Quotes = []) =>
   text.length + quotes.reduce((sum, { quote }) => sum + quote.length, 0);
 
-type SectionProps = { id: string; title: string; intro?: string; children: ReactNode };
+type SectionProps = {
+  id: string;
+  title: string;
+  /** The part that begins here. */
+  opens: string | null;
+  intro?: string;
+  children: ReactNode;
+};
 
 /** A titled part. Its title always shares a page with its first entry. */
-function Section({ id, title, intro, children }: SectionProps) {
+function Section({ id, title, opens, intro, children }: SectionProps) {
   const [first, ...rest] = Children.toArray(children);
   const size = isValidElement<{ size?: number }>(first) ? (first.props.size ?? 0) : 0;
   return (
     <View style={{ marginBottom: 22 }}>
       <View wrap={size > LONG}>
+        {opens ? (
+          <Text style={[css.small, { fontWeight: 700, marginTop: 10, marginBottom: 8 }]}>
+            {opens}
+          </Text>
+        ) : null}
         <View id={id} style={css.section} wrap={false} {...{ bookmark: title }}>
           <Text style={css.heading}>{title}</Text>
         </View>
@@ -122,9 +142,129 @@ function Section({ id, title, intro, children }: SectionProps) {
   );
 }
 
+/** The entries of what the app itself puts into a section, for `Section` to keep together. */
+function blockRows(
+  block: DocumentSection["block"],
+  content: DocumentContent,
+  version: number,
+  approvedAt: string,
+) {
+  const { idea, open, leftOut, answers, history = [], omitted = [] } = content;
+  switch (block) {
+    case "information":
+      return [
+        ...[...history, { version, approvedAt }].map((one) => (
+          <Text
+            key={one.version}
+          >{`Version ${one.version}, approved ${longDate(one.approvedAt)}`}</Text>
+        )),
+        ...(omitted.length > 0
+          ? [
+              <Text key="omitted" style={{ marginTop: 8 }}>
+                {`Section numbers are the same in every document. These have nothing to say about this product, so they are left out: ${omitted.join("; ")}.`}
+              </Text>,
+            ]
+          : []),
+      ];
+    case "contents":
+      return contentsOf(content).map(({ id, title, opens }) => (
+        <View key={id} wrap={false}>
+          {opens ? <Text style={[css.small, { marginTop: 7 }]}>{opens}</Text> : null}
+          <Link
+            src={`#${id}`}
+            style={{ color: color.ink, textDecoration: "none", paddingVertical: 1 }}
+          >
+            {title}
+          </Link>
+        </View>
+      ));
+    case "idea":
+      return [
+        <Text key="idea" style={{ fontSize: 11.5, marginBottom: 10 }}>
+          <Words style={css.marker}>{idea}</Words>
+        </Text>,
+      ];
+    case "open":
+      return open.map(({ topic, about, why, detail, quotes }, index) => (
+        <Row key={`open-${index}`} size={lengthOf(detail ?? "", quotes)}>
+          <View style={css.main}>
+            <Text style={css.small}>{topic}</Text>
+            <Words style={css.strong}>{about}</Words>
+            {detail ? <Words>{detail}</Words> : null}
+          </View>
+          <View style={css.side}>
+            <Text style={{ color: color.clay, fontWeight: 700, marginBottom: 2 }}>
+              {openReasons[why]}
+            </Text>
+            <Source quotes={quotes} />
+          </View>
+        </Row>
+      ));
+    case "left_out":
+      return leftOut.map(({ title, reason, quotes }) => (
+        <Row key={title} size={lengthOf(reason ?? "", quotes)}>
+          <View style={css.main}>
+            <Text style={css.strong}>{title}</Text>
+            <Words>{reason ?? "The client said this doesn’t apply."}</Words>
+          </View>
+          <View style={css.side}>
+            <Source quotes={quotes} linked={false} />
+          </View>
+        </Row>
+      ));
+    case "answers":
+      return answers.map(({ number, question, chosen, text }) => (
+        <Row key={number} id={`answer-${number}`} size={lengthOf(question + text)}>
+          <Text style={css.number}>{String(number)}</Text>
+          <View style={{ flex: 1 }}>
+            <Words style={css.strong}>{question}</Words>
+            {chosen.length > 0 ? <Words>{`Chose: ${chosen.join("; ")}`}</Words> : null}
+            {text ? <Words>{text}</Words> : null}
+          </View>
+        </Row>
+      ));
+    default:
+      return [];
+  }
+}
+const intros: Partial<Record<NonNullable<DocumentSection["block"]>, string>> = {
+  open: "These are not requirements. They need an answer before or during the build.",
+  answers: "The client’s answers in full, for every answer the requirements rest on.",
+};
+
+const LineRow = ({ line, size }: { line: DocumentSection["lines"][number]; size: number }) => {
+  const { ref, about, text, asked, own, quotes, suggested, changed, means, from } = line;
+  return (
+    <Row size={size}>
+      <Text style={css.number}>{ref}</Text>
+      <View style={css.main}>
+        <Words style={css.small}>{about}</Words>
+        {asked ? <Words>{asked}</Words> : null}
+        <Words style={css.strong}>{text}</Words>
+      </View>
+      <View style={[css.side, { paddingTop: 12 }]}>
+        {suggested ? (
+          <>
+            <Text style={{ color: color.clay, fontWeight: 700 }}>
+              {`Suggested by us, ${changed ? "reworded and accepted" : "accepted"} by the client`}
+            </Text>
+            {means ? <Words style={{ marginTop: 2 }}>{means}</Words> : null}
+            {from && from.length > 0 ? (
+              <Text style={[css.small, { marginTop: 2 }]}>{`Follows from ${from.join(", ")}`}</Text>
+            ) : null}
+          </>
+        ) : own ? (
+          <Text style={css.small}>Written by the client in the review.</Text>
+        ) : (
+          <Source quotes={quotes} />
+        )}
+      </View>
+    </Row>
+  );
+};
+
 function PdfDocument({ content, version, approvedAt }: Input) {
-  const { name, idea, topics, open, leftOut, answers } = content;
-  const titles = Object.fromEntries(contentsOf(content).map(({ id, title }) => [id, title]));
+  const { name } = content;
   return (
     <Document
       title={`${name}: product requirements document`}
@@ -176,109 +316,43 @@ function PdfDocument({ content, version, approvedAt }: Input) {
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
 
-        <View style={{ marginBottom: 26 }}>
-          <Text style={[css.heading, { marginBottom: 8 }]}>In this document</Text>
-          {contentsOf(content).map(({ id, title }) => (
-            <Link
-              key={id}
-              src={`#${id}`}
-              style={{ color: color.ink, textDecoration: "none", paddingVertical: 2.5 }}
-            >
-              {title}
-            </Link>
-          ))}
-          <Text style={[css.small, { marginTop: 10, maxWidth: 400 }]}>
-            Every requirement was approved by the client, in exactly these words. Beside it is what
-            it rests on. Yellow marks words the client wrote themselves.
-          </Text>
-        </View>
+        {content.format === 1 ? (
+          <View style={{ marginBottom: 26 }}>
+            <Text style={[css.heading, { marginBottom: 8 }]}>In this document</Text>
+            {blockRows("contents", content, version, approvedAt)}
+          </View>
+        ) : null}
+        <Text style={[css.small, { marginBottom: 18, maxWidth: 420 }]}>
+          Every requirement was approved by the client, in exactly these words. Beside it is what it
+          rests on. Yellow marks words the client wrote themselves.
+          {content.format === 2
+            ? " What we suggested is marked, and is here only because the client accepted it."
+            : ""}
+        </Text>
 
-        <Section id="doc-idea" title={titles["doc-idea"]!}>
-          <Text style={{ fontSize: 11.5 }}>
-            <Words style={css.marker}>{idea}</Words>
-          </Text>
-        </Section>
-
-        {topics.map(({ key, lines }) => (
-          <Section key={key} id={`doc-${key}`} title={titles[`doc-${key}`]!}>
-            {lines.map(({ id, ref, about, text, asked, own, quotes }) => (
-              <Row key={id} size={lengthOf(text, quotes)}>
-                <Text style={[css.small, { width: 24 }]}>{ref}</Text>
-                <View style={css.main}>
-                  <Text style={css.small}>{about}</Text>
-                  {asked ? <Words>{asked}</Words> : null}
-                  <Words style={css.strong}>{text}</Words>
-                </View>
-                <View style={[css.side, { paddingTop: 12 }]}>
-                  {own ? (
-                    <Text style={css.small}>Written by the client in the review.</Text>
-                  ) : (
-                    <Source quotes={quotes} />
-                  )}
-                </View>
-              </Row>
-            ))}
+        {sectionsIn(content).map(({ id, heading, opens, lines, block, undecided }) => (
+          <Section
+            key={id}
+            id={id}
+            title={heading}
+            opens={opens}
+            intro={
+              (block && intros[block]) ??
+              (undecided ? "Still to be decided. See the unresolved questions." : undefined)
+            }
+          >
+            {[
+              ...blockRows(block, content, version, approvedAt),
+              ...lines.map((line) => (
+                <LineRow
+                  key={line.id}
+                  line={line}
+                  size={lengthOf(line.text + (line.means ?? ""), line.quotes)}
+                />
+              )),
+            ]}
           </Section>
         ))}
-
-        {open.length > 0 ? (
-          <Section
-            id="doc-open"
-            title={titles["doc-open"]!}
-            intro="These are not requirements. They need an answer before or during the build."
-          >
-            {open.map(({ topic, about, why, detail, quotes }, index) => (
-              <Row key={index} size={lengthOf(detail ?? "", quotes)}>
-                <View style={css.main}>
-                  <Text style={css.small}>{topic}</Text>
-                  <Text style={css.strong}>{about}</Text>
-                  {detail ? <Words>{detail}</Words> : null}
-                </View>
-                <View style={css.side}>
-                  <Text style={{ color: color.clay, fontWeight: 700, marginBottom: 2 }}>
-                    {openReasons[why]}
-                  </Text>
-                  <Source quotes={quotes} />
-                </View>
-              </Row>
-            ))}
-          </Section>
-        ) : null}
-
-        {leftOut.length > 0 ? (
-          <Section id="doc-left-out" title={titles["doc-left-out"]!}>
-            {leftOut.map(({ title, reason, quotes }) => (
-              <Row key={title} size={lengthOf(reason ?? "", quotes)}>
-                <View style={css.main}>
-                  <Text style={css.strong}>{title}</Text>
-                  <Words>{reason ?? "The client said this doesn’t apply."}</Words>
-                </View>
-                <View style={css.side}>
-                  <Source quotes={quotes} linked={false} />
-                </View>
-              </Row>
-            ))}
-          </Section>
-        ) : null}
-
-        {answers.length > 0 ? (
-          <Section
-            id="doc-answers"
-            title={titles["doc-answers"]!}
-            intro="In full, for every answer the requirements rest on."
-          >
-            {answers.map(({ number, question, chosen, text }) => (
-              <Row key={number} id={`answer-${number}`} size={lengthOf(question + text)}>
-                <Text style={[css.small, { width: 24 }]}>{String(number)}</Text>
-                <View style={{ flex: 1 }}>
-                  <Words style={css.strong}>{question}</Words>
-                  {chosen.length > 0 ? <Words>{`Chose: ${chosen.join("; ")}`}</Words> : null}
-                  {text ? <Words>{text}</Words> : null}
-                </View>
-              </Row>
-            ))}
-          </Section>
-        ) : null}
       </Page>
     </Document>
   );

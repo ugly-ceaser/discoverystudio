@@ -62,6 +62,23 @@ export const approveDocumentSchema = z.object({
   fingerprint: z.string().length(64),
 });
 
+export const decideSchema = z
+  .object({
+    /** Exactly those the page showed. */
+    suggestions: z.array(z.uuid()).min(1).max(100),
+    decision: z.enum(["accepted", "refused"]),
+    /** The client's own wording for one suggestion. */
+    text: z
+      .string()
+      .trim()
+      .min(1, "Write what it should say.")
+      .max(1_000, "Use 1,000 characters or fewer.")
+      .optional(),
+  })
+  .refine(({ text, suggestions, decision }) =>
+    text === undefined ? true : suggestions.length === 1 && decision === "accepted",
+  );
+
 export const explainInputSchema = z.object({
   question: z.uuid(),
   ask: z.string().trim().min(1).max(ASK_MAX),

@@ -353,6 +353,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"suggestion_runs": {
+                  Row: {
+                    "approval_id": string,"created_at": string,"part": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_id": string,"created_at"?: string,"part": string,"project_id": string
+                  }
+                  Update: {
+                    "approval_id"?: string,"created_at"?: string,"part"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suggestion_runs_approval_id_fkey"
+      columns: ["approval_id"]
+isOneToOne: false
+      referencedRelation: "discovery_approvals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "suggestion_runs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    }
+                  ]
+                },"suggestions": {
+                  Row: {
+                    "based_on": (string)[],"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"means": string,"outdated": boolean,"own_words": string | null,"position": number,"project_id": string,"section": string,"statement": string,"status": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "based_on": (string)[],"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"means": string,"outdated"?: boolean,"own_words"?: string | null,"position": number,"project_id": string,"section": string,"statement": string,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "based_on"?: (string)[],"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"means"?: string,"outdated"?: boolean,"own_words"?: string | null,"position"?: number,"project_id"?: string,"section"?: string,"statement"?: string,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suggestions_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -391,6 +437,9 @@ isOneToOne: false
                            },
 "correct_answer":
 { Args: { "p_key": string,"p_project": string,"p_question": string,"p_replaces": string,"p_text": string,"p_user": string }; Returns: string
+                           },
+"decide_suggestions":
+{ Args: { "p_decision": string,"p_project": string,"p_suggestions": (string)[],"p_user": string,"p_words"?: string }; Returns: string
                            },
 "finish_check":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_user": string }; Returns: string
@@ -433,6 +482,9 @@ isOneToOne: false
                            },
 "save_learned":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_response": string }; Returns: undefined
+                           },
+"save_suggestions":
+{ Args: { "p_approval": string,"p_items": Json,"p_part": string,"p_project": string,"p_user": string }; Returns: string
                            },
 "settle_item":
 { Args: { "p_item": string,"p_project": string }; Returns: undefined

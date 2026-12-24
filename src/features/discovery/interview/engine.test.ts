@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categories, categoryLimit, findCategory, LIMITS } from "./categories";
+import { categories, categoryLimit, findCategory, INTERVIEW_VERSION, LIMITS } from "./categories";
 import {
   categoryState,
   ITEM_STATES,
@@ -16,6 +16,8 @@ import {
 } from "./engine";
 
 const fresh = (change: Partial<Interview> = {}): Interview => ({
+  version: INTERVIEW_VERSION,
+  type: "web_app",
   limits: LIMITS,
   asked: [],
   items: {},
@@ -71,9 +73,37 @@ describe("the checklist", () => {
       for (const suggestion of suggestions) expect(suggestion.length).toBeLessThanOrEqual(80);
     }
   });
-  it("fits every prepared question within the limits", () => {
-    expect(items.filter((item) => item.question).length).toBeLessThanOrEqual(LIMITS.total);
+  it.each(["website", "web_app", "mobile_app", "not_sure"])(
+    "asks everything that fits a %s, within the limits",
+    (type) => {
+      const wanted = items.filter(
+        ({ question, types }) => question && (!types || types.some((one) => one === type)),
+      );
+      const { asked } = play(fresh({ type }), () => "covered");
+      expect(asked.map(({ item }) => item).sort()).toEqual(wanted.map(({ key }) => key).sort());
+    },
+  );
+  it("asks about phones only for an app, and about pages only for a website", () => {
+    const asked = (type: string) =>
+      play(fresh({ type }), () => "covered").asked.map(({ item }) => item);
+    expect(asked("mobile_app")).toContain("experience.phones");
+    expect(asked("mobile_app")).not.toContain("content.pages");
+    expect(asked("website")).toContain("content.pages");
+    expect(asked("website")).not.toContain("experience.phones");
   });
+  it("keeps the 27 questions of a session that began with version 2", () => {
+    const { asked } = play(fresh({ version: 2 }), () => "covered");
+    expect(asked).toHaveLength(27);
+    expect(asked.map(({ item }) => item)).not.toContain("goals.measure");
+    expect(openPoints(fresh({ version: 2 })).notDiscussed).not.toContain("goals.measure");
+  });
+  it.each(["website", "web_app", "mobile_app"])(
+    "learns everything essential about a %s, even when no answer is clear",
+    (type) => {
+      const interview = play(fresh({ type }), () => "unclear");
+      expect(openPoints(interview).notDiscussed).toEqual([]);
+    },
+  );
 });
 
 describe("limits", () => {

@@ -1,9 +1,11 @@
+import type { ProjectType } from "@/features/projects/schema";
+
 /**
  * What an interview must learn, category by category. Every question names one of
  * these items, so asking the same thing in new words still counts as asking again.
  * Changing the items or limits? Raise INTERVIEW_VERSION: sessions keep the version they started with.
  */
-export const INTERVIEW_VERSION = 2;
+export const INTERVIEW_VERSION = 3;
 
 /** Saved with each session. The database enforces them too. */
 export const LIMITS = {
@@ -33,6 +35,10 @@ export type Item = {
   must: boolean;
   /** Used when AI is off or its question is refused. Items without one are never asked. */
   question?: PreparedQuestion;
+  /** The first version of the interview that asks about it. Earlier ones only listen for it. */
+  since?: number;
+  /** Asked only for these kinds of product. Without it, for all of them. */
+  types?: ProjectType[];
 };
 export type Category = {
   key: string;
@@ -66,6 +72,9 @@ const useful = (key: string, title: string, question?: PreparedQuestion): Item =
   must: false,
   question,
 });
+
+/** Added for the master PRD. Sessions that began before it keep their own questions. */
+const since3 = (item: Item, types?: ProjectType[]): Item => ({ ...item, since: 3, types });
 
 const BUSINESS = "Understanding the business";
 const PRODUCT = "Defining the product";
@@ -110,6 +119,22 @@ export const categories: Category[] = [
         ),
       ),
       useful("business.today", "How it works today"),
+      since3(
+        useful(
+          "business.people",
+          "Who decides and who is involved",
+          ask(
+            "Besides you, who has a say in this?",
+            "Think of anyone who must agree, pay for it or help while it is made. Knowing them early avoids surprises when something has to be approved.",
+            [
+              ["Only me", "You make every decision yourself."],
+              ["A partner or manager", "Someone else has to agree before things go ahead."],
+              ["A team", "Several people give their opinion or do part of the work."],
+              ["Someone who pays for it", "An investor, sponsor or client has a say too."],
+            ],
+          ),
+        ),
+      ),
     ],
   },
   {
@@ -171,6 +196,23 @@ export const categories: Category[] = [
           ],
         ),
       ),
+      since3(
+        must(
+          "audience.numbers",
+          "How many people, and the busiest moments",
+          ask(
+            "About how many people might use it on your busiest day?",
+            "A rough guess is enough, such as a busy Saturday or the start of term. It tells us how much it must handle without slowing down.",
+            [
+              ["Fewer than 50", "A small group, such as a team or regular customers."],
+              ["Hundreds", "A busy shop, school or clinic."],
+              ["Thousands", "Many people across a city or a country."],
+              ["A few now, many more later", "It starts small, and you expect it to grow."],
+            ],
+            false,
+          ),
+        ),
+      ),
     ],
   },
   {
@@ -209,7 +251,22 @@ export const categories: Category[] = [
           ],
         ),
       ),
-      useful("goals.measure", "How success is measured"),
+      since3(
+        must(
+          "goals.measure",
+          "How success is measured",
+          ask(
+            "What would you check to know that it is working?",
+            "Think of something you could count or look up each month. It gives everyone the same way to tell whether it was worth building.",
+            [
+              ["Number of sales or bookings", "You compare how many come in before and after."],
+              ["Time saved", "You look at how long a task takes your team."],
+              ["Number of people using it", "You count how many come and how often they return."],
+              ["Fewer complaints or mistakes", "You keep track of what goes wrong."],
+            ],
+          ),
+        ),
+      ),
     ],
   },
   {
@@ -308,6 +365,24 @@ export const categories: Category[] = [
           ],
         ),
       ),
+      since3(
+        useful(
+          "functionality.phone",
+          "What the app uses on the phone",
+          ask(
+            "Should the app use anything that is built into the phone?",
+            "Phones have a camera, a map position and pop-up messages that an app can use. Each one makes some things easier, and people will be asked to allow it.",
+            [
+              ["The camera", "People take photos or scan something."],
+              ["Where the person is", "It shows what is nearby or follows a delivery."],
+              ["Pop-up messages", "A short message appears even when the app is closed."],
+              ["Fingerprint or face", "People open it quickly without typing anything."],
+              ["None of these", "It only needs the screen and the internet."],
+            ],
+          ),
+        ),
+        ["mobile_app"],
+      ),
     ],
   },
   {
@@ -350,7 +425,77 @@ export const categories: Category[] = [
           false,
         ),
       ),
-      useful("experience.devices", "Devices"),
+      since3(
+        must(
+          "experience.devices",
+          "Devices",
+          ask(
+            "Will people mostly use it on a phone or on a computer?",
+            "Think of where they are when they need it, such as at a desk or on the road. It decides which screens we plan first.",
+            [
+              ["Mostly on a phone", "People are on the move or have no computer near."],
+              ["Mostly on a computer", "People sit at a desk and work with it longer."],
+              ["Both, about equally", "It must be just as easy on a small and a large screen."],
+              [
+                "On a tablet or a shared screen",
+                "Such as at a counter, in a shop or in a classroom.",
+              ],
+            ],
+          ),
+        ),
+        ["website", "web_app", "not_sure"],
+      ),
+      since3(
+        must(
+          "experience.phones",
+          "Kinds of phone",
+          ask(
+            "Which phones should the app work on?",
+            "Most phones are either an iPhone or an Android phone, such as Samsung or Tecno. Each kind has its own app store, so this affects the work and the cost.",
+            [
+              ["Both kinds", "Nearly everyone can use it."],
+              ["Android first", "More common in many countries, with iPhone later."],
+              ["iPhone first", "Best when most of your people have an iPhone."],
+            ],
+            false,
+          ),
+        ),
+        ["mobile_app"],
+      ),
+      since3(
+        useful(
+          "experience.offline",
+          "Use without internet",
+          ask(
+            "What should people still be able to do when they have no internet?",
+            "Think of places with a weak signal, such as on the road or in a basement. Working without internet takes extra planning, so it helps to know what matters.",
+            [
+              ["Nothing, they can wait", "The app tells them there is no connection."],
+              ["Read what they saw before", "Things they opened earlier are still there."],
+              ["Keep working", "What they fill in is sent once the internet is back."],
+            ],
+            false,
+          ),
+        ),
+        ["mobile_app"],
+      ),
+      since3(
+        useful(
+          "experience.found",
+          "How people find the website",
+          ask(
+            "What would someone type into a search engine when they need you?",
+            "Think of the words a customer would use, not the name of your business. It helps us plan pages that people can find.",
+            [
+              ["What we offer", "Such as a product or service you sell."],
+              ["What we offer and our area", "Such as a service together with your city."],
+              ["Our name", "People already know you and look you up."],
+              ["Finding us that way doesn’t matter", "People will come from somewhere else."],
+            ],
+          ),
+        ),
+        ["website"],
+      ),
       useful("experience.accessibility", "Accessibility needs"),
     ],
   },
@@ -432,7 +577,40 @@ export const categories: Category[] = [
           ],
         ),
       ),
-      useful("content.source", "Who supplies it"),
+      since3(
+        useful(
+          "content.source",
+          "Who supplies it",
+          ask(
+            "Who will supply the words, pictures and other information?",
+            "Something has to be there on the first day, such as descriptions, prices or photos. Missing content is a common reason for a late start.",
+            [
+              ["We have it ready", "It can be used as it is."],
+              ["We have some of it", "Part of it still has to be written or collected."],
+              ["We need help making it", "Someone has to write or photograph it for you."],
+              ["The people who use it add it", "They fill it with their own information."],
+            ],
+          ),
+        ),
+      ),
+      since3(
+        must(
+          "content.pages",
+          "Pages",
+          ask(
+            "Which pages should the website have?",
+            "A page is one screen with its own subject, such as prices or contact. The list shows how big the website will be.",
+            [
+              ["Home", "The first page, which says who you are."],
+              ["About us", "Your story and the people behind it."],
+              ["What we offer", "Your products or services, with details."],
+              ["Contact", "How to reach you, and where you are."],
+              ["News or articles", "Something new to read from time to time."],
+            ],
+          ),
+        ),
+        ["website"],
+      ),
       useful("content.languages", "Languages"),
     ],
   },
@@ -459,7 +637,40 @@ export const categories: Category[] = [
         ),
       ),
       useful("operations.approvals", "Approvals"),
-      useful("operations.messages", "Messages sent"),
+      since3(
+        must(
+          "operations.messages",
+          "Messages sent",
+          ask(
+            "When should it send someone a message?",
+            "For example, to say that something was received, changed or is coming up. It tells us which messages to plan, and who gets them.",
+            [
+              ["When something is received", "The person knows that it arrived safely."],
+              ["Before an appointment or date", "A reminder, so that nobody forgets."],
+              ["When something changes", "Such as a new time, a delay or a cancellation."],
+              ["When our team must do something", "Your staff hear about new work at once."],
+              ["It doesn’t need to send any", "People look for themselves."],
+            ],
+          ),
+        ),
+      ),
+      since3(
+        useful(
+          "operations.import",
+          "Information to bring over",
+          ask(
+            "Do you already keep information somewhere that should be brought over?",
+            "For example, a list of customers in a spreadsheet, in another program or on paper. Moving it takes time, so it has to be part of the plan.",
+            [
+              ["In a spreadsheet", "Such as a customer or stock list."],
+              ["In another program", "You use something else today and want to replace it."],
+              ["On paper", "Someone would have to type it in."],
+              ["No, we start empty", "There is nothing to move."],
+            ],
+          ),
+        ),
+        ["web_app"],
+      ),
     ],
   },
   {
@@ -540,7 +751,22 @@ export const categories: Category[] = [
           ],
         ),
       ),
-      useful("administration.reports", "Reports"),
+      since3(
+        useful(
+          "administration.reports",
+          "Reports",
+          ask(
+            "What would you like to be able to see at a glance?",
+            "Imagine opening it on a Monday morning to see how things are going. It tells us which totals and lists to prepare for you.",
+            [
+              ["How much came in", "Sales, bookings or requests in a week or month."],
+              ["What still has to be done", "Work that is waiting for someone."],
+              ["Who uses it", "How many people come, and how often."],
+              ["Nothing for now", "You can manage without overviews at first."],
+            ],
+          ),
+        ),
+      ),
     ],
   },
   {
@@ -581,6 +807,23 @@ export const categories: Category[] = [
         ),
       ),
       useful("security.rules", "Laws or rules"),
+      since3(
+        must(
+          "security.outage",
+          "What happens if it stops working",
+          ask(
+            "If it stopped working for an hour, what would happen?",
+            "Nothing works all the time, so it helps to know how serious it would be. It decides how much to spend on keeping it running and saving copies.",
+            [
+              ["Nothing serious", "People would come back later."],
+              ["It would be annoying", "Some work waits, or a few people call."],
+              ["We would lose money or customers", "Orders or bookings would go somewhere else."],
+              ["Someone could be harmed", "It is used for something like health or safety."],
+            ],
+            false,
+          ),
+        ),
+      ),
     ],
   },
   {
@@ -623,6 +866,22 @@ export const categories: Category[] = [
       ),
       useful("budget.technology", "Fixed technology"),
       useful("budget.support", "Support after launch"),
+      since3(
+        useful(
+          "budget.depends",
+          "What has to be ready first",
+          ask(
+            "Is there anything that has to happen before this can start being used?",
+            "For example, a permit, a contract, a new shop or someone else’s work. It helps us plan around things we can’t control.",
+            [
+              ["An approval or permit", "Someone official has to agree first."],
+              ["Another company’s work", "You are waiting for something they deliver."],
+              ["Something on our side", "Such as hiring, moving or training people."],
+              ["Nothing we know of", "It can start as soon as it is ready."],
+            ],
+          ),
+        ),
+      ),
     ],
   },
 ];
