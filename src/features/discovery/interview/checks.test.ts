@@ -37,7 +37,7 @@ const said = new Map<number, Said>([
 ]);
 const read = (reading: Partial<Reading>, change: Partial<Interview> = {}, kind = "answered") =>
   learn(
-    { findings: [], items: [], skips: [], next_question: null, ...reading },
+    { not_understood: false, findings: [], items: [], skips: [], next_question: null, ...reading },
     {
       interview: interview(change),
       said,

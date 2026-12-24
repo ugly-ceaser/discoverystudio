@@ -9,6 +9,7 @@ import { categories, findCategory, INTERVIEW_VERSION, LIMITS } from "./categorie
 import { draftProblems, learn, titleOf, toQuestion, type Learned, type Said } from "./checks";
 import {
   mayUsePrepared,
+  NEEDS_MORE,
   nextTarget,
   preparedQuestion,
   reopened,
@@ -130,6 +131,8 @@ async function gather(
       loaded.questions.flatMap((q) => (q.response ? [[q.sequence, q.response]] : [])),
     ),
     callsBefore: calls?.count ?? 0,
+    /** The question the client did not understand, when it is being asked again. */
+    notUnderstood: undefined as InterviewQuestion | undefined,
   };
 }
 type Turn = Awaited<ReturnType<typeof gather>>;
@@ -164,10 +167,12 @@ const wasReply = (result: { ok: false; reason: string }) =>
 /** Earlier questions that count as asked. One the client left open may be asked again. */
 const askedBefore = (turn: Turn, interview: Interview) =>
   turn.questions.filter(
-    ({ item, status, response }) =>
-      status === "open" ||
-      (response && response.kind !== "skipped") ||
-      (interview.items[item] ?? "open") !== "open",
+    ({ id, item, status, response }) =>
+      // Asking for the same thing in simpler words is the point here.
+      id !== turn.notUnderstood?.id &&
+      (status === "open" ||
+        (response && response.kind !== "skipped") ||
+        (interview.items[item] ?? "open") !== "open"),
   );
 
 const context = (turn: Turn, interview: Interview) => ({
@@ -245,7 +250,10 @@ async function choose(
   const target = nextTarget(interview);
   if (!target) return { next: null, items: {} };
 
+  const again = turn.notUnderstood;
   const earlier = askedBefore(turn, interview).map(({ text }) => text);
+  // Simpler words, not the same ones.
+  if (again) earlier.push(again.text);
   let current = first;
   let refused: { question: string; reasons: string[] } | undefined;
   while (online) {
@@ -278,6 +286,13 @@ async function choose(
         ask_about: target.item,
         ...(interview.asked.length === 0 && { opening: true }),
         follow_up: target.clarification && !mayUsePrepared(interview, target),
+        ...(again && {
+          not_understood: {
+            question: again.text,
+            options: again.suggestions,
+            client_wrote: again.response?.text.slice(0, 500),
+          },
+        }),
         ...(refused && { refused }),
       },
     );
@@ -297,7 +312,9 @@ async function fallBack(
   const now = () => ({ ...interview, items: { ...interview.items, ...items } });
   // Every round closes an item, so this ends.
   for (let target = nextTarget(now()); target; target = nextTarget(now())) {
-    if (mayUsePrepared(now(), target)) choices.push({ target, passed: { ...items } });
+    const said = turn.notUnderstood?.item === target.item && turn.notUnderstood.text;
+    if (mayUsePrepared(now(), target) && preparedQuestion(target).text !== said)
+      choices.push({ target, passed: { ...items } });
     if (choices.length === (online ? 3 : 1)) break;
     items[target.item] = "unresolved";
   }
@@ -322,12 +339,27 @@ async function fallBack(
   return { next: later.next, items: { ...items, ...later.items } };
 }
 
+/**
+ * Whether a question the client did not understand can be asked again. One that is still
+ * open although it was asked before has had its second chance.
+ */
+function mayReword(interview: Interview, { item, response }: InterviewQuestion, before: ItemState) {
+  const times = interview.asked.filter((question) => question.item === item).length;
+  return (
+    (response!.kind === "answered" || response!.kind === "unsure") &&
+    (times === 1 || NEEDS_MORE.includes(before)) &&
+    nextTarget({ ...interview, items: { ...interview.items, [item]: "open" } })?.item === item
+  );
+}
+
 /** Reads one response. Returns what we may keep, and a draft of the next question if one was wanted. */
 async function read(
   turn: Turn,
   interview: Interview,
   question: InterviewQuestion,
   wantsNext: boolean,
+  /** What we knew about the item before this response. */
+  before: ItemState = "open",
 ) {
   const { sequence, item, response } = question;
   // What could come next, depending on how AI judges this answer.
@@ -337,6 +369,7 @@ async function read(
   });
   const answered = response!.kind === "answered";
   const mayFollowUp = wantsNext && answered && nextTarget(judged("unclear"))?.item === item;
+  const reword = wantsNext && mayReword(interview, question, before);
   const upcoming: string[] = [];
   const ahead = answered ? judged("covered") : interview;
   while (wantsNext && upcoming.length < 4) {
@@ -363,6 +396,7 @@ async function read(
         )
         .map(({ key }) => key),
       may_follow_up: mayFollowUp,
+      may_reword: reword,
       next_items: upcoming,
       answer: {
         number: sequence,
@@ -378,6 +412,19 @@ async function read(
     },
   );
   if (!result.ok) return result;
+  const drafted = result.data.next_question;
+  const nextDraft = drafted ? { draft: drafted, call: result.call } : undefined;
+  if (result.data.not_understood && response!.chosen.length === 0) {
+    // Nothing was answered. Ask once more in simpler words, then leave it for the review.
+    if (reword) turn.notUnderstood = question;
+    return {
+      ok: true as const,
+      items: { [item]: reword ? "open" : "unresolved" } as Record<string, ItemState>,
+      learned: NOTHING,
+      attempts: result.attempts,
+      first: nextDraft,
+    };
+  }
 
   const { items, learned } = learn(result.data, {
     interview,
@@ -386,13 +433,12 @@ async function read(
     neverSkip: turn.neverSkip,
   });
   if (learned.skips.length > 0) learned.skips = await supportedSkips(turn, learned.skips);
-  const draft = result.data.next_question;
   return {
     ok: true as const,
     items,
     learned,
     attempts: result.attempts,
-    first: draft ? { draft, call: result.call } : undefined,
+    first: nextDraft,
   };
 }
 
@@ -536,7 +582,13 @@ export async function completeTurn(project: string, user: string, loaded: Loaded
     let drafts = Math.max(0, MAX_DRAFTS - turn.callsBefore);
     let online = drafts > 0;
     if (online && (response.text || response.chosen.length > 0)) {
-      const result = await read(turn, withItems(items), question, true);
+      const result = await read(
+        turn,
+        withItems(items),
+        question,
+        true,
+        loaded.rules.items[question.item],
+      );
       drafts -= result.attempts;
       if (result.ok) {
         items = { ...items, ...result.items };

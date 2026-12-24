@@ -60,6 +60,7 @@ const covered = (item = "business.what") => ({
   ],
   items: [{ item, state: "covered" }],
   skips: [],
+  not_understood: false,
 });
 
 /** One answered question, unless told otherwise. */
@@ -318,5 +319,59 @@ describe("the first question", () => {
     script({ draft_question: () => "timeout" });
     await startInterview("p", "u");
     expect(settled().p_next).toMatchObject({ source: "prepared", text: prepared("business.what") });
+  });
+});
+
+describe("a client who does not understand the question", () => {
+  const lost = { findings: [], items: [], skips: [], not_understood: true };
+  it("is asked the same thing once more, in simpler words", async () => {
+    script({
+      read_answer: (_, input) => {
+        expect(input).toMatchObject({ may_reword: true });
+        return { ...lost, next_question: draft("business.what", "What do you sell?") };
+      },
+      check_question: (request, input) => {
+        // The question they did not understand is no reason to refuse the new one.
+        expect(input).toMatchObject({ earlier: [] });
+        return allFine(request, input);
+      },
+    });
+    await completeTurn("p", "u", loaded({ text: "I don't understand" }));
+    expect(settled()).toMatchObject({
+      p_items: { "business.what": "open" },
+      p_learned: { findings: [] },
+      p_next: { item: "business.what", text: "What do you sell?" },
+    });
+  });
+  it("never gets the very same words again, even when AI is down", async () => {
+    const before = loaded({ text: "What do you mean?" });
+    const same = (before.questions[0]!.text = prepared("business.what"));
+    script({
+      read_answer: () => ({ ...lost, next_question: draft("business.what", same) }),
+      draft_question: (_, input) => {
+        expect(input).toMatchObject({ not_understood: { client_wrote: "What do you mean?" } });
+        return "timeout";
+      },
+    });
+    await completeTurn("p", "u", before);
+    expect(settled()).toMatchObject({
+      p_items: { "business.what": "unresolved" },
+      p_next: { item: "business.why_now", source: "prepared" },
+    });
+  });
+  it("is not asked a third time. The review lists it", async () => {
+    script({
+      read_answer: (_, input) => {
+        expect(input).toMatchObject({ may_reword: false });
+        return { ...lost, next_question: draft("business.why_now") };
+      },
+      check_question: allFine,
+    });
+    const asked = ["business.what", "business.what"];
+    await completeTurn("p", "u", loaded({ asked, text: "Still no idea what you mean" }));
+    expect(settled()).toMatchObject({
+      p_items: { "business.what": "unresolved" },
+      p_next: { item: "business.why_now" },
+    });
   });
 });

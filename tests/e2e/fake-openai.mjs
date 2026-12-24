@@ -14,10 +14,22 @@ const draft = (item) => ({
   })),
 });
 
-function read({ answer, may_follow_up, next_items }) {
+function read({ answer, may_follow_up, may_reword, next_items }) {
   const quote = answer.written || answer.chosen[0].label;
+  if (quote.includes("don't understand")) {
+    const item = may_reword ? answer.asked_about : next_items[0];
+    const again = { ...draft(item), question: `Simpler question about ${item}?` };
+    return {
+      not_understood: true,
+      findings: [],
+      items: [],
+      skips: [],
+      next_question: may_reword ? again : draft(item),
+    };
+  }
   const vague = quote.includes("vague") && may_follow_up;
   return {
+    not_understood: false,
     findings: [
       {
         item: answer.asked_about,

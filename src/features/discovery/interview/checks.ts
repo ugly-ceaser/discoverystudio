@@ -127,7 +127,7 @@ const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 const OUR_OWN_OPTIONS =
-  /^(other|others|something else|none of (these|the above)|(i am|i m|im)? ?(not sure|unsure)( yet)?|i don t know|this doesn t apply|not applicable|skip)$/;
+  /^(other|others|something else.*|(i have )?(another|other) reasons?|none of (these|the above)|(i am|i m|im)? ?(not sure|unsure)( yet)?|i don t know|this doesn t apply|not applicable|skip)$/;
 
 /** Tidies a draft. The page always adds its own ways to say "something else" or "not sure". */
 export function toQuestion(draft: Draft) {

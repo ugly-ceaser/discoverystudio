@@ -80,7 +80,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 2 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 3 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });
@@ -101,6 +101,29 @@ test("a vague answer gets a follow-up, but never more than two in a row", async 
     .eq("item", "business.what")
     .single();
   expect(data!.state).toBe("unresolved");
+});
+
+test("a client who does not understand gets simpler words once, then moves on", async ({
+  page,
+}) => {
+  const { project } = await openedProject(page);
+  await answer(page, "I don't understand");
+  await expect(
+    page.getByRole("heading", { name: "Simpler question about business.what?" }),
+  ).toBeVisible();
+  // Nothing was learned from it, and nothing was guessed.
+  expect(await findings(project)).toEqual([]);
+
+  await answer(page, "Sorry, I still don't understand");
+  await expect(about(page, "business.why_now")).toBeVisible();
+  const { data } = await database()
+    .from("session_items")
+    .select("state")
+    .eq("project_id", project)
+    .eq("item", "business.what")
+    .single();
+  expect(data!.state).toBe("unresolved");
+  expect(await findings(project)).toEqual([]);
 });
 
 test("a topic left out is shown with the reason, and can come back", async ({ page }) => {
