@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
-import { Answers } from "@/features/discovery/answers";
+import { Suspense, type ReactNode } from "react";
 import { getDiscovery } from "@/features/discovery/queries";
+import { canAnswerMore, topicProgress } from "@/features/discovery/engine";
+import { listDocuments } from "@/features/discovery/interview/document-queries";
+import { nextTarget, progress, reopened } from "@/features/discovery/interview/engine";
+import { getInterview } from "@/features/discovery/interview/queries";
+import { getSummary } from "@/features/discovery/interview/summary";
+import { SummaryView, SummaryWaiting } from "@/features/discovery/interview/summary-view";
 import { DiscoveryStatus } from "@/features/discovery/status-card";
 import { getProject } from "@/features/projects/queries";
 import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
 import { SetupForm } from "@/features/projects/setup-form";
+import { longDate } from "@/lib/date";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Project" };
+
+// Opening the next question can include reading an answer with AI, and so can the summary.
+export const maxDuration = 60;
 
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const { supabase } = await requireUser();
@@ -34,42 +42,110 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     );
   }
 
-  const discovery = await getDiscovery(supabase, project.id);
-  const details = [
-    { label: "Project name", value: project.name, step: 1 },
-    { label: "Building", value: PROJECT_TYPES[project.type as ProjectType], step: 2 },
-    { label: "Company", value: project.company || "Not given", step: 3 },
-    { label: "Your role", value: project.client_role || "Not given", step: 3 },
-  ];
-  return (
+  const old = project.rules === 1 ? await getDiscovery(supabase, project.id) : null;
+  const interview = old ? null : await getInterview(supabase, project.id);
+  const documents = interview ? await listDocuments(supabase, project.id) : [];
+  const building = PROJECT_TYPES[project.type as ProjectType];
+  const link =
+    "text-pine inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
+  const ownIdea = (
     <>
-      <PageHeader title={project.name ?? "Your project"} />
-      <div className="grid gap-10">
-        <DiscoveryStatus project={project.id} discovery={discovery} />
-        {discovery ? <Answers project={project.id} questions={discovery.questions} /> : null}
-        <Panel title="Your idea, in your words">{idea}</Panel>
-        <Panel title="Project details">
-          <dl className="divide-rule divide-y">
-            {details.map(({ label, value, step: editStep }) => (
-              <div
-                key={label}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-2 sm:grid-cols-[10rem_1fr_auto]"
-              >
-                <dt className="text-muted text-sm">{label}</dt>
-                <dd className="row-start-2 min-w-0 break-words sm:row-start-auto">{value}</dd>
-                <dd className="row-span-2 sm:row-span-1">
-                  <Link
-                    href={`/projects/${project.id}?step=${editStep}`}
-                    className="text-pine inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-                  >
-                    Edit<span className="sr-only"> {label.toLowerCase()}</span>
-                  </Link>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Panel>
-      </div>
+      <h2 className="mb-3 text-base tracking-normal">Your idea, in your words</h2>
+      {idea}
     </>
   );
+  return (
+    // What the product is, with the next step beside it.
+    <div
+      data-fill
+      className="xl:grid xl:min-h-dvh xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_1fr]"
+    >
+      <header className="px-5 pt-8 pb-8 sm:px-8 lg:px-12 xl:pt-14 xl:pb-10">
+        <h1 className="text-4xl leading-tight break-words sm:text-5xl">
+          {project.name ?? "Your project"}
+        </h1>
+        <p className="text-muted mt-3 break-words">
+          {building}
+          {project.company ? `, for ${project.company}` : null}
+        </p>
+      </header>
+
+      <aside
+        aria-label="Next step"
+        className="bg-mist px-5 py-8 sm:px-8 lg:px-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:px-8 xl:py-14"
+      >
+        <div className="max-w-md xl:sticky xl:top-14">
+          {interview ? (
+            <DiscoveryStatus
+              project={project.id}
+              state={interview.state}
+              topics={progress(interview.rules, interview.open?.category ?? null)}
+              canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
+              reviewable
+              documented={documents.length > 0}
+            />
+          ) : old ? (
+            <DiscoveryStatus
+              project={project.id}
+              state={old.session.state}
+              topics={topicProgress(old.session, old.questions)}
+              canAnswerMore={canAnswerMore(old.session, old.questions)}
+            />
+          ) : (
+            <DiscoveryStatus project={project.id} state={null} idea={project.idea} />
+          )}
+          <ul className="border-rule mt-8 border-t pt-4">
+            {documents[0] ? (
+              <li>
+                <Link
+                  href={`/projects/${project.id}/document?version=${documents[0].version}`}
+                  className={link}
+                >
+                  Approved document, {longDate(documents[0].approved_at)}
+                </Link>
+              </li>
+            ) : null}
+            <li>
+              <Link href={`/projects/${project.id}/answers`} className={link}>
+                {interview || old ? "Your answers and details" : "Project details"}
+              </Link>
+              {interview && interview.skips.length > 0 ? (
+                <p className="text-muted text-sm">We left some topics out. See which ones there.</p>
+              ) : null}
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <article
+        aria-label="About your product"
+        className="px-5 py-10 sm:px-8 lg:px-12 xl:pt-0 xl:pb-16"
+      >
+        {interview || old ? (
+          // The rest of the page does not wait for the writing.
+          <Suspense fallback={<SummaryWaiting />}>
+            <ProjectSummary project={project} interview={interview} old={old} empty={ownIdea} />
+          </Suspense>
+        ) : (
+          ownIdea
+        )}
+      </article>
+    </div>
+  );
+}
+
+async function ProjectSummary({
+  empty,
+  project,
+  interview,
+  old,
+}: {
+  project: Parameters<typeof getSummary>[0];
+  interview: Parameters<typeof getSummary>[1];
+  old: Parameters<typeof getSummary>[2];
+  /** Shown while there is nothing to describe yet. */
+  empty: ReactNode;
+}) {
+  const summary = await getSummary(project, interview, old);
+  return summary ? <SummaryView summary={summary} /> : empty;
 }

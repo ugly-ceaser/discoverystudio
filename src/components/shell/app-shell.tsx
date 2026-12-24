@@ -33,8 +33,13 @@ export function AppShell({
         <NavLinks items={nav} label={navLabel} />
         <div className="mt-auto hidden px-5 py-5 lg:block">{account}</div>
       </header>
-      <main id="content" tabIndex={-1} className="min-w-0 px-5 py-8 outline-none sm:px-8 lg:px-12">
-        <div className="max-w-5xl">{children}</div>
+      {/* A page with data-fill lays out the whole area itself, up to the window's edges. */}
+      <main
+        id="content"
+        tabIndex={-1}
+        className="min-w-0 px-5 py-8 outline-none has-data-fill:p-0 sm:px-8 lg:px-12"
+      >
+        <div className="max-w-5xl has-data-fill:max-w-none">{children}</div>
       </main>
     </div>
   );

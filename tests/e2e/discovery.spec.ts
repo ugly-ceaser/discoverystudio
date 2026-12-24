@@ -1,7 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { bank } from "../../src/features/discovery/bank";
-import { asNewVisitor, finishSetup, newEmail, openNewestLink, requestSignIn } from "./helpers";
+import {
+  asNewVisitor,
+  finishSetup,
+  newEmail,
+  openAnswers,
+  openNewestLink,
+  requestSignIn,
+  startOldDiscovery,
+} from "./helpers";
+
+// Sessions that started with the first set of questions finish on them.
 
 test.beforeEach(({ page }) => asNewVisitor(page));
 
@@ -10,7 +20,7 @@ const save = { name: "Save and continue" };
 test("a client answers every question and corrects one", async ({ page }) => {
   test.setTimeout(60_000);
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await expect(page.getByRole("heading", { name: bank[0]!.text })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", save).click();
@@ -27,6 +37,7 @@ test("a client answers every question and corrects one", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Answer more questions" })).toHaveCount(0);
+  await openAnswers(page);
   await expect(page.getByText("Answer <b>0</b>")).toBeVisible();
   await expect(page.getByText("Within 3 months")).toBeVisible();
   await page.getByRole("button", { name: "Change" }).first().click();
@@ -46,7 +57,7 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
   test.setTimeout(60_000);
   const email = newEmail();
   await finishSetup(page, email);
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await page.getByRole("textbox").fill("We run a clinic");
   await page.getByRole("button", save).click();
   await expect(page.getByRole("heading", { name: bank[1]!.text })).toBeFocused();
@@ -85,8 +96,10 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
   await page.getByRole("button", { name: "Finish now" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
   await expect(page.getByRole("heading", { name: "Your answers are in" })).toBeVisible();
+  await openAnswers(page);
   await expect(page.getByText("We run a clinic")).toBeVisible();
   await expect(page.getByText("Answered on the phone")).toBeVisible();
+  await page.getByRole("link", { name: "Back to Clinic booking" }).click();
   await page.getByRole("button", { name: "Answer more questions" }).click();
   // The skipped topic is offered again.
   await expect(page.getByRole("heading", { name: bank[3]!.text })).toBeVisible();
@@ -94,7 +107,7 @@ test("skipping, pausing and finishing early lose nothing", async ({ page, browse
 
 test("a lost reply does not save an answer twice", async ({ page }) => {
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await page.getByRole("textbox").fill("Only once");
   let dropped = false;
   await page.route("**/discovery", async (route) => {
@@ -107,13 +120,13 @@ test("a lost reply does not save an answer twice", async ({ page }) => {
   await expect(page.getByText("We couldn’t save that.")).toBeVisible();
   await page.getByRole("button", save).click();
   await expect(page.getByRole("heading", { name: bank[1]!.text })).toBeVisible();
-  await page.goto(page.url().replace("/discovery", ""));
+  await page.goto(page.url().replace("/discovery", "/answers"));
   await expect(page.getByText("Only once")).toHaveCount(1);
 });
 
 test("answers are private, and drafts leave with the client", async ({ page, browser }) => {
   await finishSetup(page, newEmail());
-  await page.getByRole("button", { name: "Start discovery" }).click();
+  await startOldDiscovery(page);
   await expect(page.getByRole("heading", { name: bank[0]!.text })).toBeVisible();
   const url = page.url();
   await page.getByRole("textbox").fill("Private draft");

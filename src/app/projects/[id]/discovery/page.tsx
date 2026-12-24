@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AnswerArt, PrioritiesArt, ScreenArt } from "@/components/brand/art";
 import { findTopic, topicProgress } from "@/features/discovery/engine";
+import { InterviewScreen } from "@/features/discovery/interview/screen";
 import { getDiscovery } from "@/features/discovery/queries";
 import { QuestionForm } from "@/features/discovery/question-form";
 import { TopicProgress } from "@/features/discovery/topic-progress";
@@ -12,11 +13,23 @@ export const metadata: Metadata = { title: "Discovery" };
 
 const art = [AnswerArt, ScreenArt, PrioritiesArt];
 
-export default async function DiscoveryPage({ params }: PageProps<"/projects/[id]/discovery">) {
-  const { supabase } = await requireUser();
+// Reading an answer with AI can take up to 30 seconds.
+export const maxDuration = 60;
+
+export default async function DiscoveryPage({
+  params,
+  searchParams,
+}: PageProps<"/projects/[id]/discovery">) {
+  const user = await requireUser();
+  const { supabase } = user;
   const { id } = await params;
   const project = await getProject(supabase, id);
   if (!project) notFound();
+  if (project.rules !== 1) {
+    const { question } = await searchParams;
+    const earlier = typeof question === "string" ? question : undefined;
+    return <InterviewScreen project={project} user={user} earlier={earlier} />;
+  }
   const discovery = await getDiscovery(supabase, id);
   const question = discovery?.questions.find(({ status }) => status === "open");
   if (!discovery || discovery.session.state !== "in_progress" || !question) {

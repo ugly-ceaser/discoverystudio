@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
-import { AnswerArt, EnvelopeArt, PrioritiesArt, ScreenArt } from "@/components/brand/art";
+import { EnvelopeArt } from "@/components/brand/art";
 import { Logo } from "@/components/brand/logo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DawnCanvas } from "@/features/landing/dawn-canvas";
 import { cn } from "@/lib/utils";
-import { topicGroups } from "./topics";
+import { stageArt } from "./interview/art";
+import { stages } from "./interview/categories";
 
 const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
 
-const art = [AnswerArt, ScreenArt, PrioritiesArt];
-const groups = topicGroups.map((group, index) => ({ ...group, Art: art[index]! }));
+const groups = stages.map((stage, index) => ({ ...stage, Art: stageArt[index]! }));
 
 /** Opens a private link. New clients also see what discovery covers. `fields` are the hidden inputs `action` needs. */
 export function DiscoveryWelcome({
@@ -75,7 +75,7 @@ export function DiscoveryWelcome({
                     <h3 className="text-2xl lg:mt-5">{group.title}</h3>
                   </div>
                   <ul className="divide-pine/20 mt-8 divide-y lg:mt-0">
-                    {group.topics.map((topic) => (
+                    {group.categories.map((topic) => (
                       <li
                         key={topic.key}
                         className="grid gap-x-10 gap-y-3 py-8 first:pt-2 last:pb-0 sm:grid-cols-2 lg:first:pt-0"
@@ -84,7 +84,7 @@ export function DiscoveryWelcome({
                           <h4 className="text-2xl leading-snug font-bold tracking-tight text-balance">
                             {topic.title}
                           </h4>
-                          <p className="mt-1">{topic.question}</p>
+                          <p className="mt-1">{topic.asks}</p>
                         </div>
                         <p className="text-lg leading-relaxed">
                           <strong className="block text-base">What we hope to find</strong>

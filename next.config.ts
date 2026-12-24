@@ -6,6 +6,14 @@ const isHttps = (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://");
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // It loads its own data files, so it cannot be bundled.
+  serverExternalPackages: ["fontkit"],
+  // The PDF reads its fonts from disk, which the build cannot see.
+  outputFileTracingIncludes: {
+    "/projects/*/document{,/**}": ["src/assets/fonts/*"],
+    "/api/paystack": ["src/assets/fonts/*"],
+    "/admin/projects/*": ["src/assets/fonts/*"],
+  },
   async headers() {
     return [
       {
@@ -22,7 +30,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          // Some banks open a window of their own from Paystack's. "same-origin" would cut it off.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           // Keeps the public dev site out of search results.
           ...(process.env.VERCEL_ENV === "preview"

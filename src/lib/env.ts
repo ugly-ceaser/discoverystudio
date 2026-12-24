@@ -54,8 +54,42 @@ export function emailEnv() {
   return parse(emailSchema, process.env, "email");
 }
 
+/** Who may open the admin dashboard, separated by commas. Without it, nobody may. */
+export function adminEmails() {
+  if (typeof window !== "undefined") throw new Error("adminEmails() must never run in the browser");
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email.includes("@"));
+}
+
 /** Without a key AI is off, and discovery uses only the prepared questions. */
 export function openAiKey() {
   if (typeof window !== "undefined") throw new Error("openAiKey() must never run in the browser");
   return process.env.OPENAI_API_KEY?.trim() || null;
+}
+
+const paymentSchema = z.object({
+  PAYSTACK_SECRET_KEY: z.string().regex(/^sk_(test|live)_/, "must start with sk_test_ or sk_live_"),
+  PAYSTACK_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
+  // Only the browser tests change these.
+  PAYSTACK_BASE_URL: z.url().default("https://api.paystack.co"),
+  RATES_URL: z.url().default("https://open.er-api.com/v6/latest/USD"),
+});
+
+export function paymentEnv() {
+  if (typeof window !== "undefined") throw new Error("paymentEnv() must never run in the browser");
+  return parse(paymentSchema, process.env, "payment");
+}
+
+/** Whether payments move real money. */
+export const liveMode = () => paymentEnv().PAYSTACK_SECRET_KEY.startsWith("sk_live_");
+
+/**
+ * Whether anybody can pay. A test key on the real site would give documents away, so
+ * there it counts as no key.
+ */
+export function paymentsOn() {
+  if (!process.env.PAYSTACK_SECRET_KEY) return false;
+  return process.env.VERCEL_ENV !== "production" || liveMode();
 }

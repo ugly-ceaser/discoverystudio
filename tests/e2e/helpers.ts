@@ -1,10 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { bank } from "../../src/features/discovery/bank";
 
 // Needs local Supabase (`npm run db:start`), whose test inbox catches the email.
 export const inbox = "http://127.0.0.1:55424/api/v1";
 
-type Message = { ID: string; From: { Name: string }; Subject: string; Text: string; HTML: string };
+type Message = {
+  ID: string;
+  From: { Name: string };
+  Subject: string;
+  Text: string;
+  HTML: string;
+  Attachments: { FileName: string }[];
+};
 
 /** Newest first. */
 export async function mailTo(email: string): Promise<Message[]> {
@@ -56,8 +65,8 @@ export async function requestSignIn(page: Page, email: string) {
 }
 
 /** Goes through setup and stops before discovery. */
-export async function finishSetup(page: Page, email: string) {
-  await openProject(page, email);
+export async function finishSetup(page: Page, email: string, idea?: string) {
+  await openProject(page, email, idea);
   const next = page.getByRole("button", { name: "Save and continue" });
   await page.getByLabel("Project name").fill("Clinic booking");
   await next.click();
@@ -66,4 +75,107 @@ export async function finishSetup(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Tell us about you" })).toBeVisible();
   await next.click();
   await expect(page.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
+}
+
+/** From the project page to everything the client said. */
+export async function openAnswers(page: Page) {
+  await page.getByRole("link", { name: "Your answers and details" }).click();
+  await expect(page.getByRole("heading", { name: "Your answers and details" })).toBeVisible();
+}
+
+export const database = () =>
+  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
+
+/** The project on screen, with its owner. */
+export async function openedProject(page: Page) {
+  const project = page.url().match(/projects\/([0-9a-f-]{36})/)![1]!;
+  const { data } = await database().from("projects").select("owner_id").eq("id", project).single();
+  return { project, user: data!.owner_id as string };
+}
+
+/** Puts a session on the old questions, as those started before the interview were. */
+export async function startOldDiscovery(page: Page) {
+  const { project, user } = await openedProject(page);
+  const { data } = await database().rpc("advance_discovery", {
+    p_project: project,
+    p_user: user,
+    p_version: 0,
+    p_action: "start",
+    p_next: bank[0],
+    p_bank_version: 1,
+  });
+  expect(data).toBe("ok");
+  await page.goto(`/projects/${project}/discovery`);
+}
+
+/** Answers the first questions, finishes early and opens the review. */
+export async function openReview(page: Page, idea: string, answers: string[], email = newEmail()) {
+  const button = (name: string) => page.getByRole("button", { name });
+  await asNewVisitor(page);
+  await finishSetup(page, email, idea);
+  await button("Start discovery").click();
+  const heading = page.getByRole("heading", { level: 1 });
+  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  for (const words of answers) {
+    const before = await heading.textContent();
+    await box.fill(words);
+    await button("Save and continue").click();
+    await expect(heading).not.toHaveText(before!);
+    await expect(box).toHaveValue("");
+  }
+  await button("Finish now").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
+  await page.getByRole("link", { name: "Check what we understood" }).click();
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+}
+
+/**
+ * Paystack's window, as its script expects it. The browser believes it is the real
+ * address, so our own security rules are tested too.
+ */
+const checkout = `<!doctype html><html lang="en"><title>Checkout</title><h1></h1><p></p>
+<button data-do="pay" data-say="success">Pay now</button>
+<button data-do="pay" data-with="&amount=100" data-say="success">Pay one naira</button>
+<button data-do="bank" data-with="&status=failed" data-say="close">Use a card that fails</button>
+<button data-do="bank" data-with="&status=pending" data-say="close">Pay with a slow bank</button>
+<button data-say="close">Close</button>
+<script>
+  let code;
+  const say = (event, data = {}) => parent.postMessage({ event, data }, "*");
+  addEventListener("message", async ({ data }) => {
+    if (data.type !== "inline:url") return;
+    code = data.params.accessCode;
+    const payment = await (await fetch("/about/" + code)).json();
+    document.querySelector("h1").textContent = "Pay " + payment.currency + " " + payment.amount / 100;
+    document.querySelector("p").textContent = payment.email;
+    say("loaded:transaction", { id: 1, accessCode: code });
+  });
+  for (const button of document.querySelectorAll("button"))
+    button.onclick = async () => {
+      const { do: what, with: more = "", say: event } = button.dataset;
+      if (what) await fetch("/" + what + "/" + code + "?quiet" + more);
+      say(event, { reference: code });
+    };
+  say("loaded:checkout");
+</script></html>`;
+const PAYSTACK = "https://checkout.paystack.com";
+
+/** Presses Pay and returns Paystack's window. */
+export async function openPayment(page: Page) {
+  await page.route(`${PAYSTACK}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    if (pathname === "/popup") return route.fulfill({ contentType: "text/html", body: checkout });
+    const reply = await fetch(`http://127.0.0.1:3102${pathname}${search}`);
+    return route.fulfill({ status: reply.status, body: await reply.text() });
+  });
+  await page.getByRole("button", { name: "Pay $8 and get the PDF" }).click();
+  const popup = page.frameLocator('iframe[title="Pay with Paystack"]');
+  await expect(popup.getByRole("heading", { name: "Pay NGN 11200" })).toBeVisible();
+  return popup;
+}
+
+/** From an approved document to a paid one. */
+export async function payFor(page: Page) {
+  await (await openPayment(page)).getByRole("button", { name: "Pay now" }).click();
+  await expect(page.getByRole("link", { name: "Download the PDF" })).toBeVisible();
 }

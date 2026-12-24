@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { resumePath } from "@/features/projects/queries";
@@ -9,8 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/server/auth";
 import { rememberVisit } from "@/server/visit";
 import { visitorHash } from "@/server/visitor";
-import { startSchema, type Start } from "./schema";
-import { openProject, requestSignIn, requestStart, resendLink } from "./service";
+import { newProjectSchema, startSchema, type NewProject, type Start } from "./schema";
+import { addProject, openProject, requestSignIn, requestStart, resendLink } from "./service";
 
 type LinkResult<T> =
   | { status: "sent"; email: string }
@@ -27,6 +28,34 @@ export async function startDiscovery(input: unknown): Promise<StartResult> {
     return status === "sent" ? { status, email: data.email } : { status };
   } catch (error) {
     log.error("start.request", { error });
+    return { status: "failed" };
+  }
+}
+
+export type NewProjectResult =
+  | { status: "created"; id: string }
+  | { status: "invalid"; errors: FieldErrors<NewProject> }
+  | { status: "limited" | "signed_out" | "failed" };
+
+/** Saves another idea as a new project, with its name as the first setup step. */
+export async function startProject(input: unknown): Promise<NewProjectResult> {
+  const { data, errors } = checkForm(newProjectSchema, input);
+  if (errors) return { status: "invalid", errors };
+  try {
+    const user = await currentUser();
+    if (!user) return { status: "signed_out" };
+    const id = await addProject(data.idea, user, await visitorHash());
+    if (!id) return { status: "limited" };
+    const { error } = await user.supabase
+      .from("projects")
+      .update({ name: data.name, steps_done: 1 })
+      .eq("id", id);
+    // The idea is safe by now, and the project asks for its name again.
+    if (error) log.error("start.name", { error: error.message });
+    revalidatePath("/projects", "layout");
+    return { status: "created", id };
+  } catch (error) {
+    log.error("start.project", { error });
     return { status: "failed" };
   }
 }
