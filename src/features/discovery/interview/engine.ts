@@ -202,6 +202,18 @@ export const reopened = (interview: Interview): Interview => ({
   ),
 });
 
+/** What an admin adds when they reopen an interview. The database allows no other total. */
+export const extraLimits = (limits: Limits): Limits => ({
+  ...limits,
+  total: limits.total + 5,
+  // Without room in the categories, the extra questions could not be asked.
+  category: limits.category + 2,
+  categories: Object.fromEntries(
+    Object.entries(limits.categories ?? {}).map(([key, limit]) => [key, limit + 2]),
+  ),
+  clarifications: limits.clarifications + 1,
+});
+
 /** Progress for the client: where they are, not how well they answered. */
 export function progress(interview: Interview, current: string | null) {
   return categories.map(({ key, title }) => {

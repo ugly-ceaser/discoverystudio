@@ -10,10 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default async function ProjectsLayout({ children }: { children: ReactNode }) {
-  const { email } = await requireUser();
+  const { email, admin } = await requireUser();
   return (
     <AppShell
-      nav={[{ href: "/projects", label: "Your projects" }]}
+      nav={[
+        { href: "/projects", label: "Your projects" },
+        ...(admin ? [{ href: "/admin", label: "Admin" }] : []),
+      ]}
       navLabel="Main"
       account={<SignOut email={email} />}
     >

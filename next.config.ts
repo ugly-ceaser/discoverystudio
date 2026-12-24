@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/projects/*/document{,/**}": ["src/assets/fonts/*"],
     "/api/paystack": ["src/assets/fonts/*"],
+    "/admin/projects/*": ["src/assets/fonts/*"],
   },
   async headers() {
     return [

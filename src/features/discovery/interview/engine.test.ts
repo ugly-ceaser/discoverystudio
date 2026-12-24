@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { categories, categoryLimit, findCategory, INTERVIEW_VERSION, LIMITS } from "./categories";
 import {
   categoryState,
+  extraLimits,
   ITEM_STATES,
   nextTarget,
   openPoints,
@@ -279,5 +280,22 @@ describe("responses before AI has judged them", () => {
     const again = reopened(fresh({ items, skippedCategories: ["design"] }));
     expect(again.items).toEqual({ "business.what": "open", "business.why_now": "unsure" });
     expect(again.skippedCategories).toEqual([]);
+  });
+});
+
+describe("an interview that an admin reopened", () => {
+  it("asks at most 5 more questions, also in topics that were full", () => {
+    const [category] = categories;
+    const full: Interview = fresh({
+      limits: { ...LIMITS, total: 5, category: 5 },
+      asked: ask(category!.key, "what", "why_now", "what", "why_now", "people"),
+      items: { [`${category!.key}.what`]: "unclear" },
+      notApplicable: categories.slice(1).map(({ key }) => key),
+    });
+    expect(nextTarget(full)).toBeNull();
+    const more = { ...full, limits: extraLimits(full.limits) };
+    expect(more.limits.total).toBe(10);
+    expect(more.limits.categories.functionality).toBe(LIMITS.categories.functionality! + 2);
+    expect(nextTarget(more)).toMatchObject({ item: `${category!.key}.what`, clarification: true });
   });
 });

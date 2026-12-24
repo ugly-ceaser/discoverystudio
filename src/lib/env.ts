@@ -54,6 +54,15 @@ export function emailEnv() {
   return parse(emailSchema, process.env, "email");
 }
 
+/** Who may open the admin dashboard, separated by commas. Without it, nobody may. */
+export function adminEmails() {
+  if (typeof window !== "undefined") throw new Error("adminEmails() must never run in the browser");
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email.includes("@"));
+}
+
 /** Without a key AI is off, and discovery uses only the prepared questions. */
 export function openAiKey() {
   if (typeof window !== "undefined") throw new Error("openAiKey() must never run in the browser");

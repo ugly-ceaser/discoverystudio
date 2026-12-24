@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "ai_calls": {
+            "admin_actions": {
+                  Row: {
+                    "action": string,"admin_email": string,"admin_id": string,"created_at": string,"detail": NonNullable<Json>,"id": string,"project_id": string | null,"reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"admin_email": string,"admin_id": string,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: string,"project_id"?: string | null,"reason"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"admin_email"?: string,"admin_id"?: string,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: string,"project_id"?: string | null,"reason"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_calls": {
                   Row: {
                     "cached_tokens": number | null,"cost_usd": number | null,"created_at": string,"error": string | null,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"outcome": string,"output_tokens": number | null,"project_id": string,"prompt_version": number,"purpose": string,"refused": (string)[] | null,"reserved_tokens": number,"response_id": string | null
                   }
@@ -36,6 +50,12 @@ export type Database = {
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ai_calls_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ai_calls_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -108,6 +128,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "discovery_sessions_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "discovery_sessions_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: true
@@ -257,6 +283,12 @@ isOneToOne: false
       foreignKeyName: "payments_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
       referencedRelation: "projects"
       referencedColumns: ["id"]
     }
@@ -274,6 +306,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "project_summaries_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "project_summaries_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: true
@@ -442,10 +480,83 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "admin_ai_usage": {
+                  Row: {
+                    "calls": number | null,"cost": number | null,"failed": number | null,"project_id": string,"purpose": string,"tokens": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_calls_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_calls_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"admin_clients": {
+                  Row: {
+                    "email": string,"first_at": string | null,"ideas": number | null,"last_at": string | null,"opened": boolean | null,"paid": number | null,"projects": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"admin_payments": {
+                  Row: {
+                    "amount": number,"created_at": string,"email": string | null,"emailed_at": string | null,"id": string,"live": boolean,"name": string | null,"paid_at": string | null,"project_id": string | null,"reference": string,"search": string | null,"status": string,"usd_cents": number,"version": number
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"admin_problems": {
+                  Row: {
+                    "at": string | null,"email": string | null,"kind": string | null,"name": string | null,"project_id": string | null,"times": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"admin_projects": {
+                  Row: {
+                    "ai_cost": number | null,"company": string | null,"created_at": string,"email": string,"id": string,"idea": string,"max_questions": number | null,"name": string | null,"questions": number | null,"search": string | null,"stage": string | null,"type": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
-            "adopt_answers":
+            "admin_overview":
+{ Args: { "p_live": boolean }; Returns: Json
+                           },
+"admin_reopen":
+{ Args: { "p_admin": string,"p_email": string,"p_limits": Json,"p_project": string,"p_reason": string,"p_version": number }; Returns: string
+                           },
+"admin_resend":
+{ Args: { "p_admin": string,"p_email": string,"p_reference": string }; Returns: string
+                           },
+"adopt_answers":
 { Args: { "p_project": string,"p_responses": (string)[],"p_user": string }; Returns: string
                            },
 "advance_discovery":

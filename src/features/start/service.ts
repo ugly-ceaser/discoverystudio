@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { User } from "@supabase/supabase-js";
-import { publicEnv } from "@/lib/env";
+import { adminEmails, publicEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/server/email/send";
@@ -75,6 +75,8 @@ export async function requestSignIn(email: string, ipHash: string): Promise<"sen
   if (error) throw new Error(`Could not look up the address: ${error.message}`);
   // Someone who never opened their first link gets their idea opened by this one.
   if (start) await sendLink(email, signInEmail, start.confirmed_at ? undefined : start.id);
+  // Admins do not need an idea of their own.
+  else if (adminEmails().includes(email)) await sendLink(email, signInEmail);
   return "sent";
 }
 
