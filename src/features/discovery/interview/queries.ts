@@ -15,7 +15,7 @@ export async function getInterview(supabase: Client, projectId: string) {
   const [session, questions, items, skips] = await Promise.all([
     supabase
       .from("discovery_sessions")
-      .select("state, version, limits, skipped_topics")
+      .select("state, version, limits, skipped_topics, checked_at")
       .eq("project_id", projectId)
       .gte("bank_version", 2)
       .maybeSingle(),
@@ -71,6 +71,8 @@ export async function getInterview(supabase: Client, projectId: string) {
   return {
     state: session.data.state,
     version: session.data.version,
+    /** Whether the answers were compared with each other, for the review. */
+    checked: session.data.checked_at !== null,
     rules,
     questions: all,
     /** Topics AI suggested leaving out, with the client's words that led to it. */

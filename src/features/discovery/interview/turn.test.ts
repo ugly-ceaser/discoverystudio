@@ -92,6 +92,7 @@ function loaded(
   return {
     state: "thinking",
     version: 5,
+    checked: false,
     questions,
     open: null,
     skips: [],

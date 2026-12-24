@@ -64,6 +64,13 @@ const replies = {
   check_question: (input) => ({
     questions: input.new.map(() => ({ same_as: 0, already_answered: false, fits: true })),
   }),
+  check_conflicts: ({ lines }) => {
+    const about = (word) => lines.find(({ line }) => line.includes(word))?.number;
+    const [first, second] = [about("free"), about("paid")];
+    return {
+      conflicts: first && second ? [{ first, second, problem: "Is it free, or paid?" }] : [],
+    };
+  },
   check_skip: ({ suggestions }) => ({ supported: suggestions.map(() => true) }),
 };
 

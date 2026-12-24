@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ANSWER_MAX } from "../schema";
+import { categories } from "./categories";
 
 const text = z.string().trim().max(ANSWER_MAX, "Use 10,000 characters or fewer.").default("");
 
@@ -33,3 +34,24 @@ export const reviseSchema = z.object({
 });
 export const reopenSchema = z.object({ category: z.string().max(50) });
 export const steerSchema = z.object({ version: z.int(), action: z.enum(["pause", "finish"]) });
+
+const itemKeys = categories.flatMap(({ items }) => items.map(({ key }) => key));
+export const writeSchema = z.object({
+  key: z.uuid(),
+  item: z.enum(itemKeys),
+  /** The line or unclear point these words replace. */
+  finding: z.uuid().optional(),
+  text: z
+    .string()
+    .trim()
+    .min(1, "Write what it should say.")
+    .max(ANSWER_MAX, "Use 10,000 characters or fewer."),
+});
+export const retireSchema = z.object({ finding: z.uuid() });
+export const approveTopicSchema = z.object({
+  category: z.string().max(50),
+  /** Every line the client saw in the topic. */
+  findings: z.array(z.uuid()).min(1).max(1_000),
+});
+export const approveSchema = z.object({ version: z.int() });
+export const prepareSchema = z.object({});

@@ -609,6 +609,28 @@ export async function completeTurn(project: string, user: string, loaded: Loaded
   }
 }
 
+/** Reads one saved answer and keeps what it taught us. False when AI is not there to read it. */
+async function readSaved(
+  user: string,
+  turn: Turn,
+  { rules }: LoadedInterview,
+  question: InterviewQuestion,
+) {
+  const result = await read(turn, rules, question, false);
+  if (!result.ok) return wasReply(result);
+  check(
+    "save what an answer taught us",
+    await createAdminClient().rpc("learn_from_edit", {
+      p_project: turn.project,
+      p_user: user,
+      p_response: question.response!.id,
+      p_items: result.items,
+      p_learned: result.learned,
+    }),
+  );
+  return true;
+}
+
 /** Reads a changed answer again. It does not use up a question. */
 export async function learnFromEdit(
   project: string,
@@ -620,17 +642,22 @@ export async function learnFromEdit(
   const response = question?.response;
   if (!question || !response || (!response.text && response.chosen.length === 0)) return;
   const turn = await gather(project, loaded, response.id);
-  if (turn.callsBefore > 0) return;
-  const result = await read(turn, loaded.rules, question, false);
-  if (!result.ok) return;
-  check(
-    "save what the change taught us",
-    await createAdminClient().rpc("learn_from_edit", {
-      p_project: project,
-      p_user: user,
-      p_response: response.id,
-      p_items: result.items,
-      p_learned: result.learned,
-    }),
-  );
+  if (turn.callsBefore === 0) await readSaved(user, turn, loaded, question);
+}
+
+/** Reads the answers that were missed while AI was down. All of it ends within one turn's time. */
+export async function readMissed(
+  project: string,
+  user: string,
+  loaded: LoadedInterview,
+  [first, ...rest]: InterviewQuestion[],
+) {
+  if (!first) return;
+  const shared = await gather(project, loaded);
+  const readOne = (question: InterviewQuestion) =>
+    readSaved(user, { ...shared, response: question.response!.id }, loaded, question);
+  // One at first: when AI is still down, there is no point in trying the others.
+  if (!(await readOne(first))) return;
+  for (let at = 0; at < rest.length && performance.now() < shared.until; at += 4)
+    await Promise.all(rest.slice(at, at + 4).map(readOne));
 }

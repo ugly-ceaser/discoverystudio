@@ -61,6 +61,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               state={interview.state}
               topics={progress(interview.rules, interview.open?.category ?? null)}
               canAnswerMore={nextTarget(reopened(interview.rules)) !== null}
+              reviewable
             />
             <LeftOut project={project.id} skips={interview.skips} />
             <InterviewAnswers project={project.id} questions={interview.questions} />

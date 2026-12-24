@@ -1,47 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import type { z } from "zod";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { currentUser } from "@/server/auth";
 import type { MoveResult } from "../actions";
 import { getInterview } from "./queries";
+import { run, status } from "./run";
 import { reopenSchema, respondSchema, reviseSchema, steerSchema } from "./schema";
 import { completeTurn, itemStates, learnFromEdit } from "./turn";
-
-type User = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
-
-/** Checks the person and the input, then runs `save`. Never logs what the client wrote. */
-async function run<T extends z.ZodType>(
-  name: string,
-  schema: T,
-  input: unknown,
-  save: (user: User, data: z.output<T>) => Promise<MoveResult>,
-): Promise<MoveResult> {
-  try {
-    const user = await currentUser();
-    if (!user) return { status: "signed_out" };
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) {
-      const issue = parsed.error.issues.find(({ path }) => path.at(-1) === "text");
-      return issue ? { status: "invalid", error: issue.message } : { status: "failed" };
-    }
-    const result = await save(user, parsed.data);
-    revalidatePath("/projects", "layout");
-    return result;
-  } catch (error) {
-    log.error(`interview.${name}`, { error });
-    return { status: "failed" };
-  }
-}
-
-type Saved = { data: string | null; error: { message: string } | null };
-function status({ data, error }: Saved) {
-  if (error) throw new Error(error.message);
-  return data as "ok" | "stale" | "limited";
-}
 
 /** Saves the response first, then chooses the next question. */
 export async function respond(project: string, input: unknown): Promise<MoveResult> {
@@ -96,7 +62,9 @@ export async function revise(project: string, input: unknown): Promise<MoveResul
       }),
     );
     // The client does not have to wait while the new answer is read.
-    if (saved === "ok")
+    // After the interview, the review reads whatever is new.
+    const during = !["review", "approved"].includes(interview.state);
+    if (saved === "ok" && during)
       after(async () => {
         try {
           const fresh = await getInterview(createAdminClient(), String(project));

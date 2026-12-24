@@ -75,16 +75,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"discovery_sessions": {
+                },"discovery_approvals": {
                   Row: {
-                    "bank_version": number,"created_at": string,"id": string,"limits": Json | null,"max_questions": number,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"turn_started_at": string | null,"updated_at": string,"version": number
+                    "approved_at": string,"approved_by": string,"findings": (string)[],"id": string,"left_out": (string)[],"open_points": NonNullable<Json>,"project_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bank_version": number,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id": string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string,"approved_by": string,"findings": (string)[],"id"?: string,"left_out": (string)[],"open_points": NonNullable<Json>,"project_id": string,"version": number
                   }
                   Update: {
-                    "bank_version"?: number,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id"?: string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string,"approved_by"?: string,"findings"?: (string)[],"id"?: string,"left_out"?: (string)[],"open_points"?: NonNullable<Json>,"project_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_approvals_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    }
+                  ]
+                },"discovery_sessions": {
+                  Row: {
+                    "bank_version": number,"checked_at": string | null,"created_at": string,"id": string,"limits": Json | null,"max_questions": number,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"turn_started_at": string | null,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bank_version": number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id": string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "bank_version"?: number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id"?: string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -151,14 +171,14 @@ isOneToOne: false
                   ]
                 },"findings": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"approved_version": number | null,"classification": string,"created_at": string,"id": string,"item": string,"outdated": boolean,"project_id": string,"statement": string,"version": number
+                    "approved_at": string | null,"approved_by": string | null,"approved_version": number | null,"classification": string,"created_at": string,"id": string,"item": string,"outdated": boolean,"project_id": string,"removed_by": string | null,"replaces_id": string | null,"source": string,"statement": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"classification": string,"created_at"?: string,"id"?: string,"item": string,"outdated"?: boolean,"project_id": string,"statement": string,"version"?: number
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"classification": string,"created_at"?: string,"id"?: string,"item": string,"outdated"?: boolean,"project_id": string,"removed_by"?: string | null,"replaces_id"?: string | null,"source"?: string,"statement": string,"version"?: number
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"classification"?: string,"created_at"?: string,"id"?: string,"item"?: string,"outdated"?: boolean,"project_id"?: string,"statement"?: string,"version"?: number
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"classification"?: string,"created_at"?: string,"id"?: string,"item"?: string,"outdated"?: boolean,"project_id"?: string,"removed_by"?: string | null,"replaces_id"?: string | null,"source"?: string,"statement"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -167,6 +187,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "discovery_sessions"
       referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "findings_replaces_id_fkey"
+      columns: ["replaces_id"]
+isOneToOne: false
+      referencedRelation: "findings"
+      referencedColumns: ["id"]
     }
                   ]
                 },"projects": {
@@ -211,17 +237,23 @@ isOneToOne: false
                   ]
                 },"responses": {
                   Row: {
-                    "author_id": string,"chosen": (string)[] | null,"created_at": string,"id": string,"idempotency_key": string,"kind": string,"original_text": string | null,"project_id": string,"question_id": string,"supersedes_id": string | null
+                    "author_id": string,"chosen": (string)[] | null,"created_at": string,"id": string,"idempotency_key": string,"item": string | null,"kind": string,"original_text": string | null,"project_id": string,"question_id": string | null,"supersedes_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"chosen"?: (string)[] | null,"created_at"?: string,"id"?: string,"idempotency_key": string,"kind"?: string,"original_text"?: string | null,"project_id": string,"question_id": string,"supersedes_id"?: string | null
+                    "author_id": string,"chosen"?: (string)[] | null,"created_at"?: string,"id"?: string,"idempotency_key": string,"item"?: string | null,"kind"?: string,"original_text"?: string | null,"project_id": string,"question_id"?: string | null,"supersedes_id"?: string | null
                   }
                   Update: {
-                    "author_id"?: string,"chosen"?: (string)[] | null,"created_at"?: string,"id"?: string,"idempotency_key"?: string,"kind"?: string,"original_text"?: string | null,"project_id"?: string,"question_id"?: string,"supersedes_id"?: string | null
+                    "author_id"?: string,"chosen"?: (string)[] | null,"created_at"?: string,"id"?: string,"idempotency_key"?: string,"item"?: string | null,"kind"?: string,"original_text"?: string | null,"project_id"?: string,"question_id"?: string | null,"supersedes_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "responses_project"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "discovery_sessions"
+      referencedColumns: ["project_id"]
+    },{
       foreignKeyName: "responses_question_id_project_id_fkey"
       columns: ["question_id","project_id"]
 isOneToOne: false
@@ -281,7 +313,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "advance_discovery":
+            "adopt_answers":
+{ Args: { "p_project": string,"p_responses": (string)[],"p_user": string }; Returns: string
+                           },
+"advance_discovery":
 { Args: { "p_action": string,"p_bank_version"?: number,"p_key"?: string,"p_next"?: Json,"p_project": string,"p_question"?: string,"p_text"?: string,"p_user": string,"p_version": number }; Returns: string
                            },
 "allow_sign_in_email":
@@ -290,17 +325,32 @@ isOneToOne: false
 "app_health":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"approve_discovery":
+{ Args: { "p_open_points": Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"approve_topic":
+{ Args: { "p_category": string,"p_findings": (string)[],"p_project": string,"p_user": string }; Returns: string
+                           },
 "ask_interview_question":
 { Args: { "p_next": Json,"p_project": string }; Returns: undefined
                            },
 "claim_turn":
 { Args: { "p_project": string,"p_user": string }; Returns: string
                            },
+"close_settled_points":
+{ Args: { "p_project": string }; Returns: undefined
+                           },
 "correct_answer":
 { Args: { "p_key": string,"p_project": string,"p_question": string,"p_replaces": string,"p_text": string,"p_user": string }; Returns: string
                            },
+"finish_check":
+{ Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_user": string }; Returns: string
+                           },
 "finish_turn":
 { Args: { "p_items": Json,"p_next"?: Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"hold_review":
+{ Args: { "p_project": string,"p_user": string }; Returns: boolean
                            },
 "learn_from_edit":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_response": string,"p_user": string }; Returns: string
@@ -323,6 +373,9 @@ isOneToOne: false
 "reserve_ai_call":
 { Args: { "p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
                            },
+"retire_line":
+{ Args: { "p_finding": string,"p_project": string,"p_user": string }; Returns: string
+                           },
 "revise_response":
 { Args: { "p_chosen"?: (string)[],"p_items": Json,"p_key": string,"p_kind": string,"p_project": string,"p_question": string,"p_replaces"?: string,"p_text"?: string,"p_user": string }; Returns: string
                            },
@@ -332,6 +385,9 @@ isOneToOne: false
 "save_learned":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_response": string }; Returns: undefined
                            },
+"settle_item":
+{ Args: { "p_item": string,"p_project": string }; Returns: undefined
+                           },
 "settle_turn":
 { Args: { "p_items": Json,"p_learned": Json,"p_next"?: Json,"p_project": string,"p_response": string,"p_user": string,"p_version": number }; Returns: string
                            },
@@ -340,6 +396,9 @@ isOneToOne: false
                            },
 "steer_interview":
 { Args: { "p_action": string,"p_items"?: Json,"p_next"?: Json,"p_project": string,"p_user": string,"p_version": number }; Returns: string
+                           },
+"write_line":
+{ Args: { "p_finding"?: string,"p_item": string,"p_key": string,"p_project": string,"p_text": string,"p_user": string }; Returns: string
                            }
           }
           Enums: {

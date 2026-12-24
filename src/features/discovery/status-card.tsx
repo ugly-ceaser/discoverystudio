@@ -10,6 +10,7 @@ export function DiscoveryStatus({
   state,
   topics = [],
   canAnswerMore = false,
+  reviewable = false,
   idea,
 }: {
   project: string;
@@ -17,6 +18,8 @@ export function DiscoveryStatus({
   state: string | null;
   topics?: Topic[];
   canAnswerMore?: boolean;
+  /** False for sessions with the old questions, which have no review. */
+  reviewable?: boolean;
   /** The client's own words, shown while the first question is written from them. */
   idea?: string;
 }) {
@@ -32,6 +35,16 @@ export function DiscoveryStatus({
       </SubmitButton>
       {idea ? <ReadingIdea idea={idea} /> : null}
     </form>
+  );
+
+  const toReview = (label: string, variant?: "secondary") => (
+    <ButtonLink
+      href={`/projects/${project}/review`}
+      variant={variant}
+      className="min-h-13 w-full px-8 text-base sm:w-auto"
+    >
+      {label}
+    </ButtonLink>
   );
 
   const content = {
@@ -59,12 +72,25 @@ export function DiscoveryStatus({
     },
     review: {
       title: "Your answers are in",
-      text: "Next, we turn them into requirements for you to approve. That part isn’t ready yet. Until then, you can check your answers below.",
-      action: canAnswerMore ? begin("Answer more questions", "secondary") : null,
+      text: reviewable
+        ? "Next, check what we understood beside your own words. Change what isn’t right, then approve it."
+        : "Next, we turn them into requirements for you to approve. That part isn’t ready yet. Until then, you can check your answers below.",
+      action:
+        reviewable || canAnswerMore ? (
+          <div className="flex flex-wrap gap-3">
+            {reviewable ? toReview("Check what we understood") : null}
+            {canAnswerMore ? begin("Answer more questions", "secondary") : null}
+          </div>
+        ) : null,
+    },
+    approved: {
+      title: "You approved what we understood",
+      text: "Next, we put your product document together for you to check. That part isn’t ready yet. If you change an answer now, you approve it again.",
+      action: toReview("See what you approved", "secondary"),
     },
   }[
     (state === "thinking" ? "in_progress" : (state ?? "new")) as
-      "new" | "in_progress" | "paused" | "review"
+      "new" | "in_progress" | "paused" | "review" | "approved"
   ];
 
   return (

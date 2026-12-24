@@ -1,0 +1,159 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { asNewVisitor, database, finishSetup, newEmail, openedProject } from "./helpers";
+
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
+const topic = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const approval = (page: Page) => page.getByRole("complementary");
+
+/** Answers the first questions, finishes early and opens the review. */
+async function openReview(page: Page, idea: string, answers: string[]) {
+  await asNewVisitor(page);
+  await finishSetup(page, newEmail(), idea);
+  await button(page, "Start discovery").click();
+  const heading = page.getByRole("heading", { level: 1 });
+  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  for (const words of answers) {
+    const before = await heading.textContent();
+    await box.fill(words);
+    await button(page, "Save and continue").click();
+    await expect(heading).not.toHaveText(before!);
+    await expect(box).toHaveValue("");
+  }
+  await button(page, "Finish now").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
+  await page.getByRole("link", { name: "Check what we understood" }).click();
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+}
+async function expectAccessible(page: Page) {
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+}
+async function confirmed(project: string) {
+  const { data } = await database()
+    .from("findings")
+    .select("statement, version, approved_by")
+    .eq("project_id", project)
+    .eq("classification", "CLIENT_CONFIRMED")
+    .eq("outdated", false)
+    .order("created_at");
+  return data!;
+}
+
+test("a client corrects, approves by topic and then approves the whole", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking [ai]", ["We run a clinic", "Phones ring all day"]);
+  const { project, user } = await openedProject(page);
+  const business = topic(page, "Business overview");
+  await expect(business).toContainText("Understood: We run a clinic");
+  await expect(business.locator("mark").first()).toHaveText("We run a clinic");
+  await expect(approval(page)).toContainText("Approve each topic first");
+  await expect(button(page, "Approve everything")).toHaveCount(0);
+  await expectAccessible(page);
+
+  // Cancel changes nothing and gives the keyboard back.
+  const change = business.getByRole("button", { name: "Change" }).first();
+  await change.click();
+  await expect(business.getByRole("textbox")).toBeFocused();
+  await expect(business.getByRole("textbox")).toHaveValue("Understood: We run a clinic");
+  await business.getByRole("button", { name: "Cancel" }).click();
+  await expect(change).toBeFocused();
+
+  await change.click();
+  await business.getByRole("textbox").fill(" ");
+  await business.getByRole("button", { name: "Save my words" }).click();
+  await expect(business.getByText("Write what it should say.")).toBeVisible();
+  await business.getByRole("textbox").fill("We run two dental clinics");
+  await business.getByRole("button", { name: "Save my words" }).click();
+  await expect(business).toContainText("We run two dental clinics");
+  await expect(business).toContainText("Your own wording, from this review.");
+  await expect(business).not.toContainText("Understood: We run a clinic");
+  expect(await confirmed(project)).toEqual([]);
+
+  await business.getByRole("button", { name: /^This is right/ }).click();
+  await expect(business.getByText("Approved", { exact: true })).toBeVisible();
+  expect(await confirmed(project)).toEqual([
+    { statement: "Understood: Phones ring all day", version: 1, approved_by: user },
+    { statement: "We run two dental clinics", version: 2, approved_by: user },
+  ]);
+
+  await button(page, "Approve everything").click();
+  await expect(page.getByRole("heading", { name: "What you approved" })).toBeVisible();
+  await expect(approval(page)).toContainText("You approved this on");
+  await expectAccessible(page);
+  await page.goto(`/projects/${project}`);
+  await expect(
+    page.getByRole("heading", { name: "You approved what we understood" }),
+  ).toBeVisible();
+
+  // A later change needs approval again, and the first one stays on record.
+  await page.getByRole("link", { name: "See what you approved" }).click();
+  await business.getByRole("button", { name: "Change" }).first().click();
+  await business.getByRole("button", { name: "Remove this line" }).click();
+  await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
+  await button(page, "Approve everything").click();
+  await expect(page.getByRole("heading", { name: "What you approved" })).toBeVisible();
+  const { data } = await database()
+    .from("discovery_approvals")
+    .select("version, approved_by, findings")
+    .eq("project_id", project)
+    .order("version");
+  expect(data!.map(({ version, findings }) => [version, findings.length])).toEqual([
+    [1, 2],
+    [2, 1],
+  ]);
+});
+
+test("a contradiction shows both sides, and unclear points can stay open", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking [ai]", ["It is free for all", "It is paid monthly"]);
+  const business = topic(page, "Business overview");
+  const clash = business.getByRole("listitem").filter({ hasText: "Is it free, or paid?" });
+  await expect(clash.locator("mark")).toHaveText(["It is free for all", "It is paid monthly"]);
+  await expect(topic(page, "Goals and objectives")).toContainText("Not discussed.");
+  await expectAccessible(page);
+  await clash.getByRole("button", { name: "Settle this" }).click();
+  await clash.getByRole("textbox").fill("Free for patients, paid by clinics");
+  await clash.getByRole("button", { name: "Save my words" }).click();
+  await expect(business).toContainText("Free for patients, paid by clinics");
+  await expect(clash).toHaveCount(0);
+  await business.getByRole("button", { name: /^This is right/ }).click();
+  await expect(approval(page)).toContainText("goes into your document as an open question");
+  await expect(button(page, "Approve everything")).toBeVisible();
+});
+
+test("without AI, the client approves their own answers word for word", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking", ["We run a clinic"]);
+  const business = topic(page, "Business overview");
+  await expect(business).toContainText("Your answer to:");
+  await expect(business.locator("mark")).toHaveText("We run a clinic");
+  // Something that was never discussed.
+  const goals = topic(page, "Goals and objectives");
+  await goals.getByRole("button", { name: "Add this" }).first().click();
+  await goals.getByRole("textbox").fill("Fewer missed visits");
+  await goals.getByRole("button", { name: "Save my words" }).click();
+  await expect(goals.getByRole("button", { name: /^This is right/ })).toBeVisible();
+  await expect(goals).toContainText("Fewer missed visits");
+});
+
+test("a page that shows old lines cannot approve them", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await openReview(page, "Online booking [ai]", ["We run a clinic"]);
+  const { project } = await openedProject(page);
+  const old = await context.newPage();
+  await old.goto(page.url());
+  const change = topic(page, "Business overview").getByRole("button", { name: "Change" });
+  await change.click();
+  await page.getByRole("textbox").fill("We run a hospital");
+  await button(page, "Save my words").click();
+  await expect(page.getByText("We run a hospital")).toBeVisible();
+  await button(old, /^This is right/).click();
+  await expect(old.getByText("This changed in another tab")).toBeVisible();
+  await expect(old.getByText("We run a hospital")).toBeVisible();
+  expect(await confirmed(project)).toEqual([]);
+});

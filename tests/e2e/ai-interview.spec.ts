@@ -80,7 +80,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 3 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 4 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });

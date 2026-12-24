@@ -12,6 +12,7 @@ const stages: Record<string, string> = {
   thinking: "In discovery",
   paused: "Paused",
   review: "Answers in",
+  approved: "Approved by you",
 };
 
 export default async function ProjectsPage() {
@@ -42,7 +43,7 @@ export default async function ProjectsPage() {
       <ul className="border-rule border-t">
         {projects.map((project) => {
           const ready = project.steps_done >= STEP_COUNT;
-          const finished = project.discovery === "review";
+          const finished = ["review", "approved"].includes(project.discovery ?? "");
           const name = project.name ?? "Unnamed project";
           return (
             <li
@@ -53,7 +54,7 @@ export default async function ProjectsPage() {
                 <h2 className="text-lg break-words">{name}</h2>
                 <p className="text-muted mt-1 line-clamp-2 break-words">{project.idea}</p>
                 <div className="mt-2">
-                  <Badge tone={finished ? "confirmed" : "neutral"}>
+                  <Badge tone={project.discovery === "approved" ? "confirmed" : "neutral"}>
                     {ready
                       ? stages[project.discovery ?? "new"]
                       : `Setup: ${project.steps_done} of ${STEP_COUNT}`}
