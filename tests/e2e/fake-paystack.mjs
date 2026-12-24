@@ -40,6 +40,12 @@ createServer(async (request, response) => {
   }
   // The browser also asks for an icon.
   if (!payment) return json(response, 404, {});
+  // How the bank reacts, for the tests.
+  if (url.pathname.startsWith("/bank/")) {
+    payment.status = url.searchParams.get("status");
+    return json(response, 200, {});
+  }
+  if (url.pathname.startsWith("/about/")) return json(response, 200, payment);
   // What a client does on Paystack's page. "quiet" pays without returning.
   const here = (address) => app + new URL(address).pathname + new URL(address).search;
   if (url.pathname.startsWith("/pay/")) {

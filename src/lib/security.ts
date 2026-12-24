@@ -14,6 +14,8 @@ export function contentSecurityPolicy({ supabaseUrl, dev = false, https = false 
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src 'self'${supabase}${dev ? " ws:" : ""}`,
+    // Paystack's payment window, and nothing else.
+    "frame-src https://checkout.paystack.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

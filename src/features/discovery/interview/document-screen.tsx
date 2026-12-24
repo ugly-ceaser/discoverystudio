@@ -73,6 +73,7 @@ export async function DocumentScreen({
       <>
         {/* A plain link, because this is a file and not a page. */}
         <a
+          id="download"
           href={`${home}/document/pdf?version=${show.version}`}
           className={buttonClasses("primary", "mt-5 min-h-13 w-full px-8 text-base")}
         >

@@ -48,7 +48,9 @@ export const isPaid = async (project: string, version: number) =>
  * Asks Paystack about a payment and records the answer. Nobody's word counts but
  * Paystack's: not the browser that returns, and not the message that announces it.
  */
-export async function checkPayment(reference: string): Promise<"paid" | "open" | "failed"> {
+export async function checkPayment(
+  reference: string,
+): Promise<"paid" | "open" | "waiting" | "failed"> {
   const admin = createAdminClient();
   const found = await readTransaction(reference);
   if (!found || found.reference !== reference) return "open";
@@ -73,7 +75,9 @@ export async function checkPayment(reference: string): Promise<"paid" | "open" |
     ok(await admin.rpc("fail_payment", { p_reference: reference }), "save the payment");
     return "failed";
   }
-  return "open";
+  // Nobody has paid yet when it is "abandoned", or "ongoing": a code or a transfer that
+  // Paystack still expects from the client, who may have closed the window instead.
+  return ["pending", "processing", "queued"].includes(found.status) ? "waiting" : "open";
 }
 
 /** How long the same payment page is offered again, with the same price. */
@@ -90,11 +94,13 @@ export async function beginPayment(
     version: number;
   },
   price: Price,
-): Promise<{ status: "paid" | "stale" | "limited" } | { status: "ok"; url: string }> {
+): Promise<{ status: "paid" | "waiting" | "stale" | "limited" } | { status: "ok"; url: string }> {
   const earlier = (await paymentsFor(project, version)).filter(({ status }) => status !== "failed");
   // Someone who paid and came straight back must not pay again.
   for (const { reference, status, checkout_url, amount, created_at } of earlier.slice(0, 5)) {
-    if (status === "paid" || (await checkPayment(reference)) === "paid") return { status: "paid" };
+    const state = status === "paid" ? "paid" : await checkPayment(reference);
+    // Nor while a bank is still moving their money.
+    if (state === "paid" || state === "waiting") return { status: state };
     const fresh = Date.now() - Date.parse(created_at) < REUSE_MS;
     if (checkout_url && fresh && amount === price.amount) {
       const [again] = (await paymentsFor(project, version)).filter(

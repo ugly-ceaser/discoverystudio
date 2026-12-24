@@ -128,9 +128,54 @@ export async function openReview(page: Page, idea: string, answers: string[], em
   await page.getByRole("link", { name: "Check what we understood" }).click();
   await expect(page.getByRole("heading", { name: "Did we understand you?" })).toBeVisible();
 }
+
+/**
+ * Paystack's window, as its script expects it. The browser believes it is the real
+ * address, so our own security rules are tested too.
+ */
+const checkout = `<!doctype html><html lang="en"><title>Checkout</title><h1></h1><p></p>
+<button data-do="pay" data-say="success">Pay now</button>
+<button data-do="pay" data-with="&amount=100" data-say="success">Pay one naira</button>
+<button data-do="bank" data-with="&status=failed" data-say="close">Use a card that fails</button>
+<button data-do="bank" data-with="&status=pending" data-say="close">Pay with a slow bank</button>
+<button data-say="close">Close</button>
+<script>
+  let code;
+  const say = (event, data = {}) => parent.postMessage({ event, data }, "*");
+  addEventListener("message", async ({ data }) => {
+    if (data.type !== "inline:url") return;
+    code = data.params.accessCode;
+    const payment = await (await fetch("/about/" + code)).json();
+    document.querySelector("h1").textContent = "Pay " + payment.currency + " " + payment.amount / 100;
+    document.querySelector("p").textContent = payment.email;
+    say("loaded:transaction", { id: 1, accessCode: code });
+  });
+  for (const button of document.querySelectorAll("button"))
+    button.onclick = async () => {
+      const { do: what, with: more = "", say: event } = button.dataset;
+      if (what) await fetch("/" + what + "/" + code + "?quiet" + more);
+      say(event, { reference: code });
+    };
+  say("loaded:checkout");
+</script></html>`;
+const PAYSTACK = "https://checkout.paystack.com";
+
+/** Presses Pay and returns Paystack's window. */
+export async function openPayment(page: Page) {
+  await page.route(`${PAYSTACK}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    if (pathname === "/popup") return route.fulfill({ contentType: "text/html", body: checkout });
+    const reply = await fetch(`http://127.0.0.1:3102${pathname}${search}`);
+    return route.fulfill({ status: reply.status, body: await reply.text() });
+  });
+  await page.getByRole("button", { name: "Pay $8 and get the PDF" }).click();
+  const popup = page.frameLocator('iframe[title="Pay with Paystack"]');
+  await expect(popup.getByRole("heading", { name: "Pay NGN 11200" })).toBeVisible();
+  return popup;
+}
+
 /** From an approved document to a paid one. */
 export async function payFor(page: Page) {
-  await page.getByRole("button", { name: "Pay $8 and get the PDF" }).click();
-  await page.getByRole("link", { name: "Pay now" }).click();
+  await (await openPayment(page)).getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByRole("link", { name: "Download the PDF" })).toBeVisible();
 }
