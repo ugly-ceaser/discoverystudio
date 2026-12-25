@@ -10,6 +10,9 @@ for (const path of [
   "/start/confirm?start=00000000-0000-4000-8000-000000000000&result=sent",
   "/sign-in",
   "/consent",
+  "/privacy",
+  "/refunds",
+  "/contact",
   "/styleguide",
   "/no-such-page",
 ]) {

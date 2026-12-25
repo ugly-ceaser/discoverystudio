@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { checkForm, type FieldErrors } from "@/lib/form";
 import { log } from "@/lib/log";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUser } from "@/server/auth";
 import { getProject } from "./queries";
 import { stepSchemas, type SetupValues } from "./schema";
@@ -36,4 +37,24 @@ export async function saveStep(id: string, step: number, input: unknown): Promis
   }
   revalidatePath("/projects", "layout");
   return { status: "saved" };
+}
+
+/** Deletes everything about a project but the bare record of a payment. For its owner only. */
+export async function deleteProject(id: string): Promise<"deleted" | "signed_out" | "failed"> {
+  const user = await currentUser();
+  if (!user) return "signed_out";
+  try {
+    const { data, error } = await createAdminClient().rpc("delete_project", {
+      p_project: String(id),
+      p_user: user.id,
+    });
+    if (error) throw new Error(error.message);
+    // Somebody else's, or already gone.
+    if (!data) return "failed";
+  } catch (error) {
+    log.error("project.delete", { error });
+    return "failed";
+  }
+  revalidatePath("/projects", "layout");
+  return "deleted";
 }

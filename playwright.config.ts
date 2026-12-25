@@ -36,6 +36,7 @@ export default defineConfig({
       // These win over .env.local, so tests never reach the real OpenAI or Paystack.
       env: {
         ADMIN_EMAILS: "e2e-admin-desktop@example.com, E2E-admin-mobile@example.com",
+        CRON_SECRET: "e2e-cron",
         OPENAI_API_KEY: "test",
         OPENAI_BASE_URL: `http://127.0.0.1:${port + 1}/v1`,
         PAYSTACK_SECRET_KEY: "sk_test_e2e",

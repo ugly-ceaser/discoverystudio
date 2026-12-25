@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/shell/legal-links";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
@@ -159,6 +160,9 @@ export default async function HomePage() {
           >
             Need help? Ask us a question
           </Link>
+        </div>
+        <div className={`${wrap} pb-8`}>
+          <LegalLinks />
         </div>
       </footer>
     </div>

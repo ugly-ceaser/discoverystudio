@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { LegalLinks } from "./legal-links";
 import { cn } from "@/lib/utils";
 
 /** Public pages other than the landing page: logo, then content. */
@@ -14,6 +15,9 @@ export function PublicPage({ className, children }: { className?: string; childr
           </Link>
         </header>
         {children}
+        <footer className="border-rule border-t py-6">
+          <LegalLinks />
+        </footer>
       </div>
     </div>
   );

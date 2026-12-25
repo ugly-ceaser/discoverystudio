@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,11 @@ export function PayPanel({
       ) : null}
       <p className="text-muted mt-3 text-sm leading-relaxed">
         You pay {naira} in Paystack’s secure window. We never see your card. The naira amount
-        follows the dollar.{" "}
+        follows the dollar. We email the PDF as soon as you pay, so we don’t give refunds.{" "}
+        <Link href="/refunds" target="_blank" className="underline underline-offset-4">
+          About refunds
+          <span className="sr-only"> (opens in a new tab)</span>
+        </Link>{" "}
         <a href="https://www.exchangerate-api.com" className="underline underline-offset-4">
           Rates By Exchange Rate API
         </a>

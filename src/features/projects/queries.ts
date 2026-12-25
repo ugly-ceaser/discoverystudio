@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 import { liveMode, paymentsOn } from "@/lib/env";
+import { log } from "@/lib/log";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -39,12 +41,25 @@ async function listPaid(supabase: Client) {
   return data;
 }
 
-/** Null when it does not exist or belongs to someone else. */
+const DAY_MS = 24 * 60 * 60 * 1_000;
+
+/** A project nobody uses is deleted after a month, so note that somebody did. */
+async function noteUse(id: string, last: string) {
+  if (Date.now() - Date.parse(last) < DAY_MS) return;
+  const { error } = await createAdminClient()
+    .from("projects")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) log.error("project.note_use", { error: error.message });
+}
+
+/** Null when it does not exist or belongs to someone else. Opening it keeps it for a month. */
 export async function getProject(supabase: Client, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const { data, error } = await supabase.from("projects").select(fields).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the project: ${error.message}`);
   if (!data) return null;
+  await noteUse(data.id, data.updated_at);
   const { discovery_starts, discovery_sessions, ...project } = data;
   return {
     ...project,

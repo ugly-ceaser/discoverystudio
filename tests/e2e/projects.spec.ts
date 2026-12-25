@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import {
   asNewVisitor,
+  database,
   linkIn,
   mailTo,
   newEmail,
@@ -224,4 +225,45 @@ test("a signed-in client starts another idea without leaving or using email", as
 test("starting another idea needs an account", async ({ page }) => {
   await page.goto("/projects/new");
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("a client deletes one idea and keeps the other", async ({ page }) => {
+  const email = newEmail();
+  await openProject(page, email, "An idea to delete");
+  const url = page.url();
+  await page.getByLabel("Project name").fill("Old shop");
+  await page.getByRole("button", next).click();
+  await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
+  await page.goto("/projects/new");
+  await page.getByLabel("Project name").fill("New shop");
+  await page.getByLabel("What do you want to build?").fill("An idea to keep");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", next).click();
+  await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
+
+  await page.goto("/projects");
+  const remove = page.getByRole("button", { name: "Delete Old shop" });
+  await remove.click();
+  const dialog = page.getByRole("dialog", { name: "Delete this project?" });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByText("An idea to delete")).toBeVisible();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByText("Old shop is deleted.")).toBeVisible();
+  await expect(page.getByText("An idea to delete")).toHaveCount(0);
+  await expect(page.getByText("An idea to keep")).toBeVisible();
+  expect((await page.goto(url))?.status()).toBe(404);
+  const { data } = await database().from("discovery_starts").select("idea").eq("email", email);
+  expect(data).toEqual([{ idea: "An idea to keep" }]);
+});
+
+test("only our own schedule can start the clean-up", async ({ request }) => {
+  expect((await request.get("/api/cleanup")).status()).toBe(401);
+  const wrong = { authorization: "Bearer wrong" };
+  expect((await request.get("/api/cleanup", { headers: wrong })).status()).toBe(401);
+  const right = { authorization: "Bearer e2e-cron" };
+  const response = await request.get("/api/cleanup", { headers: right });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ failed: 0 });
 });

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { DeleteProject } from "@/features/projects/delete-project";
 import { listProjects, projectPath } from "@/features/projects/queries";
 import { STEP_COUNT } from "@/features/projects/schema";
 import { longDate } from "@/lib/date";
@@ -89,11 +91,18 @@ export default async function ProjectsPage() {
                 >
                   {finished ? "Open" : "Continue"}
                 </ButtonLink>
+                <DeleteProject id={project.id} name={name} paid={Boolean(paid)} />
               </div>
             </li>
           );
         })}
       </ul>
+      <p className="text-muted mt-6 max-w-2xl text-sm leading-relaxed">
+        We delete a project one month after you last open it, and email you two weeks before.{" "}
+        <Link href="/privacy" className="underline underline-offset-4">
+          How we keep your information
+        </Link>
+      </p>
     </>
   );
 }
