@@ -1,7 +1,10 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+import type OpenAI from "openai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
+import type { AI } from "./config";
 
 export type Usage = { input: number; cached: number; output: number };
 export type Outcome =
@@ -73,5 +76,24 @@ async function update(id: string, values: TablesUpdate<"ai_calls">) {
   if (error) throw new Error(`Could not record an AI call: ${error.message}`);
 }
 
-export const ledger = { reserve, settle, refuse };
-export type Ledger = typeof ledger;
+const database = { reserve, settle, refuse };
+export type Ledger = typeof database;
+
+/** `client` stands in for OpenAI, and `models` for the models we usually use. */
+export type LabClient = OpenAI;
+type Elsewhere = {
+  ledger: Ledger;
+  client?: OpenAI;
+  models?: Partial<Record<keyof typeof AI.models, string>>;
+};
+const elsewhere = new AsyncLocalStorage<Elsewhere>();
+export const labSettings = () => elsewhere.getStore();
+/** Runs work whose calls belong to no project, such as in the quality lab, with a ledger of its own. */
+export const withLedger = <T>(own: Elsewhere, work: () => Promise<T>) => elsewhere.run(own, work);
+
+const current = () => elsewhere.getStore()?.ledger ?? database;
+export const ledger: Ledger = {
+  reserve: (...call) => current().reserve(...call),
+  settle: (...ending) => current().settle(...ending),
+  refuse: (...refusal) => current().refuse(...refusal),
+};

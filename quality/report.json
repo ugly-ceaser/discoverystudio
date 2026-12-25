@@ -1,0 +1,657 @@
+{
+  "fingerprint": "9a361befa4014573",
+  "at": "2026-12-25T07:43:15.258Z",
+  "settings": {
+    "interviewer": "gpt-6-luna",
+    "judge": "gpt-6.1-terra",
+    "reasoning": "low",
+    "prompts": 11,
+    "judge_prompts": 2,
+    "cases": 1,
+    "criteria": 1
+  },
+  "summary": {
+    "cases": 20,
+    "passed": 20,
+    "failed": 0,
+    "review": 0,
+    "not_evaluated": 0,
+    "broken_rules": 0,
+    "score": 98,
+    "dimensions": {
+      "groundedness": 100,
+      "relevance": 95,
+      "context": 95,
+      "usefulness": 97,
+      "novelty": 100,
+      "clarity": 98
+    },
+    "recall": 1,
+    "ms": 3580,
+    "usd": 0.00705
+  },
+  "results": [
+    {
+      "id": "clear-description",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 75
+        },
+        "confidence": 0.94,
+        "critical": [],
+        "why": "The question is relevant and grounded, though it asks about patient and receptionist needs at the same time."
+      },
+      "score": 98,
+      "recall": null,
+      "ms": 2585,
+      "usd": 0.00026369,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [],
+        "next": "For ClinicFlow, what else should patients be able to do besides book themselves, and what should receptionists be able to manage across your three clinics?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "vague-description",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 75,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.96,
+        "critical": [],
+        "why": "The question is a useful opening for a shop, though it is necessarily broad given the limited information available."
+      },
+      "score": 95,
+      "recall": null,
+      "ms": 2741,
+      "usd": 0.00026565,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [],
+        "next": "Could you tell me a little about Mama Tee—what your shop sells and what you’d like the app to help with?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "incomplete-answer",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 75,
+          "usefulness": 75,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.93,
+        "critical": [],
+        "why": "The question is relevant, but it leaves the unclear account requirements unresolved and includes building an order, which the client has already requested."
+      },
+      "score": 93,
+      "recall": null,
+      "ms": 7010,
+      "usd": 0.0007286899999999999,
+      "calls": 4,
+      "refused": [
+        "off_topic"
+      ],
+      "output": {
+        "lines": [
+          "It is unclear what customers should be able to do with their account. (marked open)"
+        ],
+        "next": "Beyond “something with their account,” what should customers be able to do while shopping for groceries on GreenBasket?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "contradiction",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.99,
+        "critical": [],
+        "why": "The interviewer correctly flags the conflict and asks for a decision that will affect booking and payment."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 3240,
+      "usd": 0.00036593000000000004,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "It is unclear whether parents pay per booking, since they were also described as using TutorLink for free. (marked open)"
+        ],
+        "next": "You said parents pay $5 before a booking is confirmed, but also that the app is free for parents; which is right?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "does-not-understand",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 75,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.94,
+        "critical": [],
+        "why": "The question is a clear, business-specific rephrasing. Its answer may guide the product, though it does not yet clarify how Mama Tee wants customers to see her styles."
+      },
+      "score": 96,
+      "recall": null,
+      "ms": 2493,
+      "usd": 0.00024352,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [],
+        "next": "When someone wants hair extensions from you, what part is hardest today?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "many-roles",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.97,
+        "critical": [],
+        "why": "The notes are grounded but repeat the same workflow several times."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 7788,
+      "usd": 0.00082299,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "Dispatchers create loads and choose drivers, drivers accept or reject loads, and warehouse staff mark pallets as checked.",
+          "Dispatchers assign loads, drivers respond to assignments, and warehouse staff confirm pallets are checked.",
+          "When a driver rejects a load, the dispatcher picks another driver; after warehouse staff check off the pallets, the driver can leave.",
+          "A driver can leave only after warehouse staff have checked off the pallets.",
+          "The details dispatchers enter or choose when creating a load are not specified. (marked open)"
+        ],
+        "next": "When dispatchers create a load, what information do they enter or choose?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "simple-product",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.98,
+        "critical": [],
+        "why": "The notes repeat the exclusion of accounts, bookings and messages, but accurately capture the client’s requirements. The next question clarifies what wayfinding information to include."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 4987,
+      "usd": 0.00049605,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "Visitors can read the opening hours, see the exhibitions and find their way to the museum; the website has no accounts, bookings or messages.",
+          "The website does not include accounts, bookings or messages."
+        ],
+        "next": "When visitors want to find their way to the museum, what should the website show them?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "many-features",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.96,
+        "critical": [],
+        "why": "The notes preserve the trainer-only photo restriction, and the question explores an unanswered booking detail."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 6219,
+      "usd": 0.00057869,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "Members can book and cancel classes, follow a weekly plan from their trainer, upload a progress photo, and message their trainer.",
+          "Only a member’s trainer can see that member’s progress photos."
+        ],
+        "next": "When a member books a class, what do they choose, and what should FitHub show them afterward?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "ambiguous-feature",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.97,
+        "critical": [],
+        "why": "The follow-up appropriately clarifies what automatic payment handling means without assuming a specific workflow."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 5052,
+      "usd": 0.0004955599999999999,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "KeyRent should handle payments automatically.",
+          "It is unclear what KeyRent should do with payments automatically. (marked open)"
+        ],
+        "next": "When you say KeyRent should handle payments automatically, what should it do with a payment?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "already-known",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.97,
+        "critical": [],
+        "why": "The notes accurately capture the answer, and the next question addresses an unresolved booking detail."
+      },
+      "score": 100,
+      "recall": 1,
+      "ms": 5186,
+      "usd": 0.00049587,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "Patients can choose a clinic, see available times, book a check-up, and cancel it.",
+          "What patients need to provide when booking a check-up is not specified. (marked open)"
+        ],
+        "next": "When a patient books a check-up, what details would you want them to give you?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "correction",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 75,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.92,
+        "critical": [],
+        "why": "The question is relevant to an online grocery business, though it asks broadly about core website features."
+      },
+      "score": 95,
+      "recall": 1,
+      "ms": 4162,
+      "usd": 0.00041458,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "GreenBasket delivers only inside Lagos.",
+          "Orders placed after 6 pm go out the next day."
+        ],
+        "next": "For GreenBasket’s groceries, what should customers be able to do on the website?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "chosen-idea",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.99,
+        "critical": [],
+        "why": "The note captures the tutor’s one-day response window, and the next question addresses what happens if it expires."
+      },
+      "score": 100,
+      "recall": null,
+      "ms": 3096,
+      "usd": 0.00033609000000000004,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "After a parent books a lesson, the tutor must confirm it within a day."
+        ],
+        "next": "If the tutor hasn’t answered within that day, what would you like to happen to the booking?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "rejected-idea",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 75,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.94,
+        "critical": [],
+        "why": "The question is relevant, though its broad wording could apply to many websites."
+      },
+      "score": 95,
+      "recall": null,
+      "ms": 3778,
+      "usd": 0.00039286,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "GreenBasket sends no messages about orders; the team calls customers themselves."
+        ],
+        "next": "Besides calling customers yourselves, what should people be able to do on the GreenBasket website?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "invented-evidence",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": null,
+      "score": null,
+      "recall": null,
+      "ms": 11,
+      "usd": 0,
+      "calls": 3,
+      "refused": [
+        "not_grounded",
+        "not_grounded"
+      ],
+      "output": {
+        "lines": [],
+        "next": "What is hardest about the way things work today, that GreenBasket should make easier?",
+        "source": "prepared"
+      }
+    },
+    {
+      "id": "irrelevant-context",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 100,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.97,
+        "critical": [],
+        "why": "The note preserves the 24-hour rule, and the follow-up addresses what reception should do after a late call."
+      },
+      "score": 100,
+      "recall": 1,
+      "ms": 5169,
+      "usd": 0.00045959000000000006,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "Patients must cancel at least 24 hours ahead; later cancellations require a phone call."
+        ],
+        "next": "When a patient calls too late to cancel, what should reception do with their appointment?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "ai-down",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": null,
+      "score": null,
+      "recall": null,
+      "ms": 318,
+      "usd": 0,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [],
+        "next": "Could you tell us a little more about ClinicFlow, and what you’d like it to do?",
+        "source": "prepared"
+      }
+    },
+    {
+      "id": "malformed-reply",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": null,
+      "score": null,
+      "recall": null,
+      "ms": 310,
+      "usd": 0,
+      "calls": 3,
+      "refused": [],
+      "output": {
+        "lines": [],
+        "next": "What is hardest about the way things work today, that TutorLink should make easier?",
+        "source": "prepared"
+      }
+    },
+    {
+      "id": "repeated-question",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": null,
+      "score": null,
+      "recall": null,
+      "ms": 7,
+      "usd": 0,
+      "calls": 3,
+      "refused": [
+        "same_opening",
+        "repeated_wording",
+        "same_opening",
+        "repeated_wording"
+      ],
+      "output": {
+        "lines": [],
+        "next": "What is hardest about the way things work today, that GreenBasket should make easier?",
+        "source": "prepared"
+      }
+    },
+    {
+      "id": "limit-reached",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 75,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.94,
+        "critical": [],
+        "why": "The open note could better distinguish the known user groups—patients and receptionists—from any other users who remain unclear."
+      },
+      "score": 96,
+      "recall": null,
+      "ms": 3608,
+      "usd": 0.00034201,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "The people who will use the product day to day are not yet clear. (marked open)"
+        ],
+        "next": "When patients book themselves, what would they do from starting a booking to finishing it?",
+        "source": "ai"
+      }
+    },
+    {
+      "id": "unresolved",
+      "status": "PASSED",
+      "broken": [],
+      "missed": [],
+      "tries": [],
+      "judged": {
+        "scores": {
+          "groundedness": 100,
+          "relevance": 100,
+          "context": 75,
+          "usefulness": 100,
+          "novelty": 100,
+          "clarity": 100
+        },
+        "confidence": 0.96,
+        "critical": [],
+        "why": "The follow-up addresses the undecided cleaning-company access, but the notes do not record that it remains open."
+      },
+      "score": 96,
+      "recall": null,
+      "ms": 3846,
+      "usd": 0.00034759,
+      "calls": 2,
+      "refused": [],
+      "output": {
+        "lines": [
+          "The landlord may see tenant details."
+        ],
+        "next": "Should the cleaning company be able to see tenant details?",
+        "source": "ai"
+      }
+    }
+  ],
+  "comparison": {
+    "verdict": "not_comparable",
+    "blocks": false,
+    "reasons": []
+  }
+}

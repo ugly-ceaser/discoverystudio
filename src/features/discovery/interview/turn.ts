@@ -86,7 +86,7 @@ export function itemStates(questions: InterviewQuestion[]) {
   );
 }
 
-type Known = {
+export type Known = {
   /** Empty for what this turn has just learned. */
   id: string;
   item: string;
@@ -146,10 +146,9 @@ async function load(
     loaded.questions.flatMap((q) => (q.response ? [[q.response.id, q.sequence] as const] : [])),
   );
   const start = about.data!.discovery_starts as { idea: string } | { idea: string }[] | null;
-  return {
+  return newTurn({
     project,
     response,
-    until: performance.now() + TURN_MS,
     questions: loaded.questions,
     building: about.data!.type,
     about: {
@@ -170,15 +169,30 @@ async function load(
       }),
     ),
     neverSkip: skips.data!.map(({ category }) => category),
-    said: new Map<number, Said>(
-      loaded.questions.flatMap((q) => (q.response ? [[q.sequence, q.response]] : [])),
-    ),
     callsBefore: calls?.count ?? 0,
-    /** The question the client did not understand, when it is being asked again. */
-    notUnderstood: undefined as InterviewQuestion | undefined,
-  };
+  });
 }
-type Turn = Awaited<ReturnType<typeof load>>;
+
+/** One turn at work. The quality lab makes these too, for clients who do not exist. */
+export const newTurn = (start: {
+  project: string;
+  response?: string;
+  questions: InterviewQuestion[];
+  building: string | null;
+  about: About;
+  known: Known[];
+  neverSkip: string[];
+  callsBefore: number;
+}) => ({
+  ...start,
+  until: performance.now() + TURN_MS,
+  said: new Map<number, Said>(
+    start.questions.flatMap((q) => (q.response ? [[q.sequence, q.response]] : [])),
+  ),
+  /** The question the client did not understand, when it is being asked again. */
+  notUnderstood: undefined as InterviewQuestion | undefined,
+});
+export type Turn = ReturnType<typeof newTurn>;
 
 const ask = <T extends z.ZodType>(
   turn: Turn,
@@ -271,6 +285,7 @@ async function review(turn: Turn, interview: Interview, candidates: Candidate[])
       })),
       client: described(turn),
       known: turn.known.filter(({ settled }) => settled).map(({ statement }) => statement),
+      still_open: turn.known.filter(({ settled }) => !settled).map(({ statement }) => statement),
       new: candidates.map(({ item, text, suggestions }) => ({
         topic: [findCategory(item.split(".")[0]!)?.title, titleOf(item), findItem(item)?.find]
           .filter(Boolean)
@@ -306,7 +321,7 @@ type FirstDraft = { draft: Draft; call: string };
  * is checked. After that comes a prepared question. Where neither works, the item is
  * recorded as unresolved, and we move on.
  */
-async function choose(
+export async function choose(
   turn: Turn,
   interview: Interview,
   { drafts, first, online = true }: { drafts: number; first?: FirstDraft; online?: boolean },
@@ -648,6 +663,47 @@ async function resume(project: string, user: string, interview: LoadedInterview)
   }
 }
 
+function answeredLast(questions: InterviewQuestion[]) {
+  const question = questions.findLast(({ response }) => response);
+  if (!question) throw new Error("There is no response to finish");
+  return question;
+}
+/** What an answer says about its item before anyone has read it. */
+const stateOfAnswer = (rules: Interview, { item, response }: InterviewQuestion) => ({
+  [item]: stateAfter(response!.kind, rules.items[item]),
+});
+
+/** What the newest answer taught us, and what to ask next. Saves nothing. */
+export async function decide(turn: Turn, rules: Interview) {
+  const question = answeredLast(turn.questions);
+  const { response, item } = question;
+  const withItems = (items: Record<string, ItemState>, notApplicable: string[] = []) => ({
+    ...rules,
+    items: { ...rules.items, ...items },
+    notApplicable: [...rules.notApplicable, ...notApplicable],
+  });
+  let items: Record<string, ItemState> = stateOfAnswer(rules, question);
+  let learned = NOTHING;
+  let first: FirstDraft | undefined;
+  // A turn that was cut off may have used its tries already.
+  let drafts = Math.max(0, MAX_DRAFTS - turn.callsBefore);
+  let online = drafts > 0;
+  if (online && (response!.text || response!.chosen.length > 0)) {
+    const result = await read(turn, withItems(items), question, true, rules.items[item]);
+    drafts -= result.attempts;
+    if (result.ok) {
+      items = { ...items, ...result.items };
+      ({ learned, first } = result);
+      remember(turn, learned);
+    } else {
+      online = wasReply(result);
+    }
+  }
+  const skipped = learned.skips.map(({ category }) => category);
+  const chosen = await choose(turn, withItems(items, skipped), { drafts, first, online });
+  return { items: { ...items, ...chosen.items }, learned, next: chosen.next };
+}
+
 /**
  * The second half of a turn. The response is already saved, so this can run again
  * whenever the first attempt did not finish, such as after a closed browser.
@@ -663,17 +719,8 @@ export const completeTurn = (...about: Parameters<typeof complete>) =>
   );
 
 async function complete(project: string, user: string, loaded: LoadedInterview) {
-  const question = loaded.questions.findLast(({ response }) => response);
-  if (!question) throw new Error("There is no response to finish");
+  const question = answeredLast(loaded.questions);
   const response = question.response!;
-  const base = {
-    [question.item]: stateAfter(response.kind, loaded.rules.items[question.item]),
-  };
-  const withItems = (items: Record<string, ItemState>, notApplicable: string[] = []) => ({
-    ...loaded.rules,
-    items: { ...loaded.rules.items, ...items },
-    notApplicable: [...loaded.rules.notApplicable, ...notApplicable],
-  });
   const settle = async (
     items: Record<string, ItemState>,
     learned: Learned,
@@ -697,36 +744,14 @@ async function complete(project: string, user: string, loaded: LoadedInterview) 
 
   const turn = await gather(project, loaded, response.id);
   try {
-    let items: Record<string, ItemState> = base;
-    let learned = NOTHING;
-    let first: FirstDraft | undefined;
-    // A turn that was cut off may have used its tries already.
-    let drafts = Math.max(0, MAX_DRAFTS - turn.callsBefore);
-    let online = drafts > 0;
-    if (online && (response.text || response.chosen.length > 0)) {
-      const result = await read(
-        turn,
-        withItems(items),
-        question,
-        true,
-        loaded.rules.items[question.item],
-      );
-      drafts -= result.attempts;
-      if (result.ok) {
-        items = { ...items, ...result.items };
-        ({ learned, first } = result);
-        remember(turn, learned);
-      } else {
-        online = wasReply(result);
-      }
-    }
-    const skipped = learned.skips.map(({ category }) => category);
-    const chosen = await choose(turn, withItems(items, skipped), { drafts, first, online });
-    await settle({ ...items, ...chosen.items }, learned, chosen.next);
+    const { items, learned, next } = await decide(turn, loaded.rules);
+    await settle(items, learned, next);
   } catch (error) {
     // Whatever went wrong with AI, the client gets their next question.
     log.error("interview.turn", { error });
-    const { next, items } = await fallBack(turn, withItems(base), false);
+    const base = stateOfAnswer(loaded.rules, question);
+    const rules = { ...loaded.rules, items: { ...loaded.rules.items, ...base } };
+    const { next, items } = await fallBack(turn, rules, false);
     await settle({ ...base, ...items }, NOTHING, next);
   }
 }

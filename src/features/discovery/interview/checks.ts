@@ -93,6 +93,7 @@ export function learn(
 ): { items: Record<string, ItemState>; learned: Learned } {
   const now = said.get(current.sequence);
   const findings: Finding[] = [];
+  const contradicted = new Set<string>();
   for (const { item, kind, statement, evidence } of reading.findings.slice(0, 12)) {
     const real = evidence
       .slice(0, 6)
@@ -101,6 +102,7 @@ export function learn(
     if (!text || text.length > 500 || !real.some(({ response }) => response === now?.id)) continue;
     // Two sides are needed to contradict each other.
     if (kind === "conflict" && real.length < 2) continue;
+    if (kind === "conflict") contradicted.add(item);
     findings.push({
       item,
       classification: kind === "requirement" ? "INFERRED" : "UNRESOLVED",
@@ -114,7 +116,10 @@ export function learn(
   const items: Record<string, ItemState> = {};
   const states = Map.groupBy(reading.items, ({ item }) => item);
   for (const [item, judged] of states) {
-    const state = WORST_FIRST.find((worst) => judged.some((one) => one.state === worst))!;
+    // Nothing is settled while two things the client said about it cannot both be true.
+    const state = contradicted.has(item)
+      ? "conflict"
+      : WORST_FIRST.find((worst) => judged.some((one) => one.state === worst))!;
     const before = interview.items[item] ?? "open";
     if (item === current.item) {
       // What the client said about their own answer stands: unsure is unsure.

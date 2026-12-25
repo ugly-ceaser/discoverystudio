@@ -6,7 +6,7 @@ import type { z } from "zod";
 import { openAiKey } from "@/lib/env";
 import { log } from "@/lib/log";
 import { AI } from "./config";
-import { ledger as database, type Ledger, type Outcome, type Usage } from "./ledger";
+import { labSettings, ledger as database, type Ledger, type Outcome, type Usage } from "./ledger";
 import { here } from "./trace";
 
 export type AiRequest<T extends z.ZodType> = {
@@ -53,7 +53,9 @@ export async function askAi<T extends z.ZodType>(
   deps: { client?: OpenAI; ledger?: Ledger } = {},
 ): Promise<AiResult<z.infer<T>>> {
   const { project, purpose, promptVersion } = request;
-  const model = AI.models[request.model ?? "luna"];
+  const kind = request.model ?? "luna";
+  const lab = labSettings();
+  const model = lab?.models?.[kind] ?? AI.models[kind];
   const ledger = deps.ledger ?? database;
   const started = performance.now();
   const deadline = Math.min(
@@ -65,7 +67,7 @@ export async function askAi<T extends z.ZodType>(
   const fail = (reason: AiFailure) => ({ ok: false, reason, attempts }) as const;
 
   try {
-    const client = deps.client ?? createClient();
+    const client = deps.client ?? lab?.client ?? createClient();
     if (!client) return fail("off");
 
     const format = zodTextFormat(request.schema, purpose);
