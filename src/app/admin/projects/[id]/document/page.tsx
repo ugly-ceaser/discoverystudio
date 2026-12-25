@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { textLink } from "@/features/admin/parts";
-import { getAdminProject } from "@/features/admin/queries";
+import { getAdminProject, openShared } from "@/features/admin/queries";
 import { getSavedDocument } from "@/features/discovery/interview/document-queries";
 import { DocumentSheet } from "@/features/discovery/interview/document-sheet";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,14 +16,14 @@ export default async function AdminDocumentPage({
   params,
   searchParams,
 }: PageProps<"/admin/projects/[id]/document">) {
-  await requireAdmin();
+  const user = await requireAdmin();
   const project = await getAdminProject((await params).id);
   const version = z.coerce
     .number()
     .int()
     .positive()
     .safeParse((await searchParams).version);
-  if (!project || !version.success) notFound();
+  if (!project || !version.success || !(await openShared(project.id, user))) notFound();
   const saved = await getSavedDocument(createAdminClient(), project.id, version.data);
   if (!saved) notFound();
   return (

@@ -12,6 +12,7 @@ import { SummaryView, SummaryWaiting } from "@/features/discovery/interview/summ
 import { DiscoveryStatus } from "@/features/discovery/status-card";
 import { getProject } from "@/features/projects/queries";
 import { chooseStep, PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
+import { TeamAccess } from "@/features/projects/team-access";
 import { SetupForm } from "@/features/projects/setup-form";
 import { longDate } from "@/lib/date";
 import { requireUser } from "@/server/auth";
@@ -114,6 +115,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               ) : null}
             </li>
           </ul>
+          <TeamAccess project={project.id} until={project.shared_until} />
         </div>
       </aside>
 

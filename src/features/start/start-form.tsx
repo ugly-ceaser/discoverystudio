@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { checkForm, type FieldErrors } from "@/lib/form";
+import { IdeaPromise } from "./idea-promise";
 import { cn } from "@/lib/utils";
 import { startDiscovery, type StartResult } from "./actions";
 import { startSchema, type Start } from "./schema";
@@ -167,7 +168,9 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
               </Link>
             </p>
           </div>
-        ) : null}
+        ) : (
+          <IdeaPromise className="flex-1 px-3 text-sm leading-relaxed" />
+        )}
         <Button
           type="submit"
           disabled={askEmail && !consent}

@@ -251,6 +251,7 @@ export function AiTable({ rows, caption }: { rows: AiUse[]; caption: string }) {
 const actionText: Record<string, string> = {
   reopen_discovery: "Allowed 5 more questions",
   resend_document: "Emailed the PDF again",
+  open_project: "Read the project",
 };
 
 export const actionColumns: Column<AdminAction>[] = [

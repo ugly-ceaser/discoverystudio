@@ -63,8 +63,9 @@ export const STAGES = {
 } as const;
 export type Stage = keyof typeof STAGES;
 
+/** What an admin may always see. Nothing the client wrote is in here but the name. */
 export type AdminProject = Omit<
-  Filled<Tables<"admin_projects">, "name" | "type" | "company">,
+  Filled<Tables<"admin_projects">, "name" | "shared_until">,
   "stage"
 > & { stage: Stage };
 
@@ -90,6 +91,28 @@ export async function getAdminProject(id: string) {
     .maybeSingle();
   if (error) throw new Error(`Could not load the project: ${error.message}`);
   return data as AdminProject | null;
+}
+
+/**
+ * Opens what the client wrote, and keeps a record that the client can see. Null unless the
+ * client allows it now. Nothing else may show an admin an idea, an answer or a document.
+ */
+export async function openShared(project: string, admin: { id: string; email: string }) {
+  const db = createAdminClient();
+  const allowed = await db.rpc("admin_open_project", {
+    p_project: project,
+    p_admin: admin.id,
+    p_email: admin.email,
+  });
+  if (allowed.error) throw new Error(`Could not open the project: ${allowed.error.message}`);
+  if (!allowed.data) return null;
+  const { data, error } = await db
+    .from("projects")
+    .select("type, company, discovery_starts!inner(idea)")
+    .eq("id", project)
+    .single();
+  if (error) throw new Error(`Could not load the project: ${error.message}`);
+  return { type: data.type, company: data.company, idea: data.discovery_starts.idea };
 }
 
 export const CLIENT_FILTERS = { unopened: "Never opened their link", paid: "Paid" };
@@ -209,7 +232,7 @@ export async function getOverview() {
 /** The money, documents, AI use and admin actions of one project. */
 export async function getProjectRecords(project: string) {
   const admin = createAdminClient();
-  const [documents, payments, ai, actions] = await Promise.all([
+  const [documents, payments, ai, actions, session] = await Promise.all([
     admin
       .from("documents")
       .select("version, approved_at")
@@ -230,13 +253,20 @@ export async function getProjectRecords(project: string) {
       .select("*")
       .eq("project_id", project)
       .order("created_at", { ascending: false }),
+    admin
+      .from("discovery_sessions")
+      .select("state, version")
+      .eq("project_id", project)
+      .gte("bank_version", 2)
+      .maybeSingle(),
   ]);
-  const error = documents.error ?? payments.error ?? ai.error ?? actions.error;
+  const error = documents.error ?? payments.error ?? ai.error ?? actions.error ?? session.error;
   if (error) throw new Error(`Could not load the records: ${error.message}`);
   return {
     documents: documents.data!,
     payments: payments.data as AdminPayment[],
     ai: ai.data as AiUse[],
     actions: actions.data!,
+    session: session.data,
   };
 }

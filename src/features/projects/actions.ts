@@ -58,3 +58,26 @@ export async function deleteProject(id: string): Promise<"deleted" | "signed_out
   revalidatePath("/projects", "layout");
   return "deleted";
 }
+
+/** Opens a project to our team for 7 days, or closes it again. For its owner only. */
+export async function setTeamAccess(
+  id: string,
+  open: boolean,
+): Promise<"saved" | "signed_out" | "failed"> {
+  const user = await currentUser();
+  if (!user) return "signed_out";
+  try {
+    const { data, error } = await createAdminClient().rpc("set_team_access", {
+      p_project: String(id),
+      p_user: user.id,
+      p_open: open === true,
+    });
+    if (error) throw new Error(error.message);
+    if (!data) return "failed";
+  } catch (error) {
+    log.error("project.team_access", { error });
+    return "failed";
+  }
+  revalidatePath("/projects", "layout");
+  return "saved";
+}
