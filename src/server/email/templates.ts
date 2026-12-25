@@ -1,3 +1,5 @@
+import { longDate } from "@/lib/date";
+
 export type Email = { subject: string; text: string; html: string };
 
 type Content = {
@@ -90,7 +92,27 @@ export function documentEmail(link: string) {
     title: "Your document is ready",
     body: "Thank you for your payment. The PDF is attached. It says exactly what you approved, and you can hand it to the people who will build your product.",
     action: { label: "Open it in your account", href: link },
-    note: "You can download it again at any time. Paystack sends your receipt in a separate email.",
+    note: "Save the PDF somewhere safe. We delete a project one month after you last open it, and email you two weeks before. Paystack sends your receipt in a separate email.",
+  });
+}
+
+/** Two weeks before a project goes. Its owner has confirmed this address, so it may be named. */
+export function deletionEmail({
+  link,
+  name,
+  on,
+}: {
+  link: string;
+  name: string | null;
+  on: string;
+}) {
+  const project = name ? `“${name}”` : "your unnamed project";
+  return render({
+    subject: "We’re about to delete your project",
+    title: `Your project will be deleted after ${longDate(on)}`,
+    body: `You haven’t opened ${project} for a while. After that date we’ll delete it, with your idea, your answers and your document.\n\nWant to keep it? Open it by then and it stays. If you paid for a PDF, you can also download it there.`,
+    action: { label: "Open my project", href: link },
+    note: "Don’t need it any more? Then you don’t have to do anything.",
   });
 }
 

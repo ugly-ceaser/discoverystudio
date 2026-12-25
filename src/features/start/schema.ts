@@ -3,7 +3,7 @@ import { stepSchemas } from "@/features/projects/schema";
 import { emailField } from "@/lib/form";
 
 /** Saved with each start, so we can show what the person agreed to. Matches /consent. */
-export const CONSENT_VERSION = "2026-12-23";
+export const CONSENT_VERSION = "2026-12-25";
 
 /** Shared by the form and the server. */
 export const startSchema = z.object({

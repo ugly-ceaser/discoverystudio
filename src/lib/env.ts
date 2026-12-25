@@ -63,6 +63,12 @@ export function adminEmails() {
     .filter((email) => email.includes("@"));
 }
 
+/** What Vercel sends with the daily clean-up. Without it, nobody can start one. */
+export function cronSecret() {
+  if (typeof window !== "undefined") throw new Error("cronSecret() must never run in the browser");
+  return process.env.CRON_SECRET?.trim() || null;
+}
+
 /** Without a key AI is off, and discovery uses only the prepared questions. */
 export function openAiKey() {
   if (typeof window !== "undefined") throw new Error("openAiKey() must never run in the browser");

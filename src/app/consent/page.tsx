@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PublicPage } from "@/components/shell/public-page";
+import { TextPage, type TextSection } from "@/components/shell/text-page";
 
 export const metadata: Metadata = {
   title: "Consent form",
   description: "What Discovery Studio saves when you start discovery, and why.",
 };
 
+const link = "font-semibold underline underline-offset-4";
+
 // Changing what people agree to? Also change CONSENT_VERSION in features/start/schema.ts.
-const sections = [
+const sections: TextSection[] = [
   {
     title: "What we save",
     items: [
@@ -27,41 +29,44 @@ const sections = [
   {
     title: "Who handles it for us",
     items: [
+      "Vercel runs our website.",
       "Supabase stores your information.",
       "Resend delivers our emails.",
       "OpenAI processes your answers during discovery.",
+      "Paystack takes your payment.",
     ],
+  },
+  {
+    title: "How long we keep it",
+    text: (
+      <>
+        We delete a project one month after you last open it. We email you two weeks before that.{" "}
+        <Link href="/privacy" className={link}>
+          Read our privacy page
+        </Link>
+      </>
+    ),
+  },
+  {
+    title: "Changing your mind",
+    text: (
+      <>
+        You can withdraw your consent at any time. Delete your project yourself from your list of
+        projects, or ask us to do it.{" "}
+        <Link href="/contact" className={link}>
+          Send us a message
+        </Link>
+      </>
+    ),
   },
 ];
 
 export default function ConsentPage() {
   return (
-    <PublicPage>
-      <main className="max-w-2xl py-14 sm:py-20">
-        <h1 className="text-4xl leading-tight sm:text-6xl">Consent form</h1>
-        <p className="mt-6 text-lg leading-relaxed">
-          When you tick the box to start discovery, you agree to the following.
-        </p>
-        {sections.map((section) => (
-          <section key={section.title} className="mt-10">
-            <h2 className="text-2xl">{section.title}</h2>
-            <ul className="mt-3 list-disc space-y-2 pl-6 text-lg leading-relaxed">
-              {section.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <section className="mt-10">
-          <h2 className="text-2xl">Changing your mind</h2>
-          <p className="mt-3 text-lg leading-relaxed">
-            You can withdraw your consent and ask us to delete your information at any time.{" "}
-            <Link href="/contact" className="font-semibold underline underline-offset-4">
-              Send us a message
-            </Link>
-          </p>
-        </section>
-      </main>
-    </PublicPage>
+    <TextPage
+      title="Consent form"
+      intro="When you tick the box to start discovery, you agree to the following."
+      sections={sections}
+    />
   );
 }

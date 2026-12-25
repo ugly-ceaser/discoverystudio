@@ -95,6 +95,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"deletion_notices": {
+                  Row: {
+                    "project_id": string,"sent_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "project_id": string,"sent_at"?: string
+                  }
+                  Update: {
+                    "project_id"?: string,"sent_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deletion_notices_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "deletion_notices_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"discovery_approvals": {
                   Row: {
                     "approved_at": string,"approved_by": string,"findings": (string)[],"id": string,"left_out": (string)[],"open_points": NonNullable<Json>,"project_id": string,"version": number
@@ -595,6 +621,17 @@ isOneToOne: false
 "decide_suggestions":
 { Args: { "p_decision": string,"p_project": string,"p_suggestions": (string)[],"p_user": string,"p_words"?: string }; Returns: string
                            },
+"delete_project":
+{ Args: { "p_project": string,"p_user": string }; Returns: boolean
+                           },
+"delete_unused":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"empty_accounts":
+{ Args: { "p_limit": number }; Returns: {
+              "email": string,"id": string
+            }[]
+                           },
 "fail_payment":
 { Args: { "p_reference": string }; Returns: undefined
                            },
@@ -612,6 +649,11 @@ isOneToOne: false
                            },
 "learn_from_edit":
 { Args: { "p_items": Json,"p_learned": Json,"p_project": string,"p_response": string,"p_user": string }; Returns: string
+                           },
+"notices_due":
+{ Args: { "p_limit": number }; Returns: {
+              "email": string,"id": string,"name": string
+            }[]
                            },
 "open_start":
 { Args: { "p_email": string,"p_start": string,"p_user": string }; Returns: string

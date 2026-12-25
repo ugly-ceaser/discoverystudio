@@ -21,5 +21,16 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/projects/:path*", "/admin/:path*", "/sign-in", "/start/:path*"],
+  matcher: [
+    "/",
+    "/projects/:path*",
+    "/admin/:path*",
+    "/sign-in",
+    "/start/:path*",
+    // Their menu depends on who is signed in.
+    "/consent",
+    "/contact",
+    "/privacy",
+    "/refunds",
+  ],
 };
