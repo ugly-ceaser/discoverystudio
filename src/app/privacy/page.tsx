@@ -40,7 +40,7 @@ const sections: TextSection[] = [
       "Our team can’t open your idea, answers or documents in our dashboard unless you allow it.",
       "You can allow it on your project’s page when you need help. It lasts 7 days, you can stop it at any time, and you see when we opened your project.",
       "Even then, we can’t change your answers or approve anything for you.",
-      "Without it, our team sees only your email address, your project’s name, how far it is, your payments, and how much AI it used.",
+      "Without it, our team sees only your email address, your project’s name, how far it is, your payments, and how our AI worked on it, such as its steps, topics and cost, but never your words.",
       "Whoever looks after our database could still reach what is stored there. We only do that to fix a fault, or when the law requires it.",
     ],
   },
