@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { bank } from "../../src/features/discovery/bank";
 
@@ -161,16 +161,16 @@ const checkout = `<!doctype html><html lang="en"><title>Checkout</title><h1></h1
 const PAYSTACK = "https://checkout.paystack.com";
 
 /** Presses Pay and returns Paystack's window. */
-export async function openPayment(page: Page) {
+export async function openPayment(page: Page, dollars = "$8", naira = "11200") {
   await page.route(`${PAYSTACK}/**`, async (route) => {
     const { pathname, search } = new URL(route.request().url());
     if (pathname === "/popup") return route.fulfill({ contentType: "text/html", body: checkout });
     const reply = await fetch(`http://127.0.0.1:3102${pathname}${search}`);
     return route.fulfill({ status: reply.status, body: await reply.text() });
   });
-  await page.getByRole("button", { name: "Pay $8 and get the PDF" }).click();
+  await page.getByRole("button", { name: `Pay ${dollars} and get the PDF` }).click();
   const popup = page.frameLocator('iframe[title="Pay with Paystack"]');
-  await expect(popup.getByRole("heading", { name: "Pay NGN 11200" })).toBeVisible();
+  await expect(popup.getByRole("heading", { name: `Pay NGN ${naira}` })).toBeVisible();
   return popup;
 }
 
@@ -193,4 +193,35 @@ export async function payFor(page: Page) {
   await openPayment(page);
   await closeWith(page, "Pay now");
   await expect(page.getByRole("link", { name: "Download the PDF" })).toBeVisible();
+}
+
+/** A second person, signed in with the link from their own inbox. */
+export async function asAdmin(browser: Browser) {
+  const email = `e2e-admin-${test.info().project.name}@example.com`;
+  await database().from("sign_in_requests").delete().eq("email", email);
+  const page = await (await browser.newContext(test.info().project.use)).newPage();
+  await asNewVisitor(page);
+  // Not how many there are: a full inbox drops an old one for each new one.
+  const newest = async () => (await mailTo(email))[0]?.ID;
+  const before = await newest();
+  await requestSignIn(page, email);
+  await expect.poll(newest).not.toBe(before);
+  await page.goto(linkIn((await mailTo(email))[0]!));
+  await page.getByRole("button", { name: "Continue" }).first().click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  return page;
+}
+
+/** A client with an approved document that is not paid for. */
+export async function openApproved(page: Page, idea = "Online booking [ai]") {
+  const email = newEmail();
+  await openReview(page, idea, ["We run a clinic"], email);
+  await page.getByRole("button", { name: /^This is right/ }).click();
+  await page.getByRole("button", { name: "Approve everything" }).click();
+  await page.getByRole("link", { name: "Read your document" }).click();
+  await page.getByRole("button", { name: "Approve this document" }).click();
+  await expect(page.getByRole("complementary")).toContainText("You approved version 1");
+  const { project } = await openedProject(page);
+  return { email, project };
 }

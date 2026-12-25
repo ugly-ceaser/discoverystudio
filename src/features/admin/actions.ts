@@ -6,6 +6,7 @@ import { extraLimits, nextTarget, reopened } from "@/features/discovery/intervie
 import { getInterview } from "@/features/discovery/interview/queries";
 import { deliver } from "@/features/payment/service";
 import { log } from "@/lib/log";
+import { dollars, PRICE_RANGE } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUser } from "@/server/auth";
 
@@ -79,6 +80,37 @@ export async function resendDocument(_: AdminResult, form: FormData): Promise<Ad
       : no("The email could not be sent. The client can still download the PDF.");
   } catch (error) {
     log.error("admin.resend", { error });
+    return no(FAILED);
+  }
+}
+
+const priceSchema = z.object({
+  from: z.int(),
+  to: z.int().min(PRICE_RANGE.min).max(PRICE_RANGE.max),
+  reason: z.string().trim().min(1).max(500),
+});
+
+/** Sets what a document costs, for everybody who pays from now on. */
+export async function setPrice(input: unknown): Promise<AdminResult> {
+  try {
+    const user = await currentUser();
+    if (!user?.admin) return no(NOT_ALLOWED);
+    const parsed = priceSchema.safeParse(input);
+    if (!parsed.success) return no(FAILED);
+    const { from, to, reason } = parsed.data;
+    const { data, error } = await createAdminClient().rpc("admin_set_price", {
+      p_admin: user.id,
+      p_email: user.email,
+      p_from: from,
+      p_to: to,
+      p_reason: reason,
+    });
+    if (error) throw new Error(error.message);
+    revalidatePath("/", "layout");
+    if (data !== "ok") return no("Somebody else changed the price just now. Check it first.");
+    return { ok: true, message: `Done. Clients now pay ${dollars(to)}.` };
+  } catch (error) {
+    log.error("admin.price", { error });
     return no(FAILED);
   }
 }

@@ -6,6 +6,7 @@ import { getPrice, priceAt } from "./price";
 vi.mock("server-only", () => ({}));
 const database = vi.hoisted(() => ({
   last: null as { naira: number; fetched_at: string } | null,
+  cents: 800 as number | null,
   upsert: vi.fn(async () => ({ error: null })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -13,6 +14,14 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({ maybeSingle: async () => ({ data: database.last, error: null }) }),
+        order: () => ({
+          limit: () => ({
+            single: async () =>
+              database.cents === null
+                ? { data: null, error: { message: "gone" } }
+                : { data: { usd_cents: database.cents }, error: null },
+          }),
+        }),
       }),
       upsert: database.upsert,
     }),
@@ -21,6 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 beforeEach(() => {
   database.last = null;
+  database.cents = 800;
   database.upsert.mockClear();
   vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_x");
   vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "whsec_x");
@@ -33,11 +43,24 @@ const reply = (body: unknown, status = 200) =>
   vi.stubGlobal("fetch", async () => Response.json(body, { status }));
 
 describe("the price", () => {
-  it("is 8 dollars in naira, rounded up to ten", () => {
-    expect(priceAt(1398.91711)).toEqual({ usdCents: 800, rate: 1398.91711, amount: 1_120_000 });
+  it("is the dollar price in naira, rounded up to ten", () => {
+    expect(priceAt(1398.91711, 800)).toEqual({
+      usdCents: 800,
+      rate: 1398.91711,
+      amount: 1_120_000,
+    });
     // Nothing is added when it already is a round amount.
-    expect(priceAt(1400).amount).toBe(1_120_000);
-    expect(priceAt(1400.01).amount).toBe(1_121_000);
+    expect(priceAt(1400, 800).amount).toBe(1_120_000);
+    expect(priceAt(1400.01, 800).amount).toBe(1_121_000);
+    expect(priceAt(1400, 950).amount).toBe(1_330_000);
+  });
+
+  it("is what an admin set, and missing when that cannot be read", async () => {
+    reply({ result: "success", rates: { NGN: 1400 } });
+    database.cents = 950;
+    expect(await getPrice()).toEqual({ usdCents: 950, rate: 1400, amount: 1_330_000 });
+    database.cents = null;
+    expect(await getPrice()).toBeNull();
   });
 
   it("is missing rather than wrong when the rate cannot be trusted", async () => {

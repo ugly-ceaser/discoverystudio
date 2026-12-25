@@ -12,7 +12,7 @@ const problems: Partial<Record<PayResult["status"], string>> = {
   open: "Paystack hasn’t told us about a payment yet. A bank transfer can take a few minutes.",
   waiting: "Your bank is still working on it. You can close this page: we’ll email you the PDF.",
   declined: "That payment didn’t go through. Please try again, or pay another way.",
-  changed: "The dollar rate just changed, so this is the new amount in naira.",
+  changed: "The price just changed. This is the new amount, and you haven’t been charged.",
   stale: "This changed in another tab. You’re now seeing the latest version.",
   limited: "That’s too many tries in one hour. Please wait a while. You haven’t been charged.",
   signed_out: "You’ve been signed out. Sign in again to go on.",

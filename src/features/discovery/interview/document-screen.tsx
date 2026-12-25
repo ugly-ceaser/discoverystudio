@@ -7,7 +7,8 @@ import { after } from "next/server";
 import { PayPanel } from "@/features/payment/pay-panel";
 import { deliver, paymentsFor } from "@/features/payment/service";
 import { paymentsOn } from "@/lib/env";
-import { getPrice, PRICE_USD } from "@/server/pay/price";
+import { dollars } from "@/lib/money";
+import { getPrice, getUsdCents } from "@/server/pay/price";
 import type { requireUser } from "@/server/auth";
 import { ApproveDocument } from "./document-parts";
 import {
@@ -75,6 +76,7 @@ export async function DocumentScreen({
   if (paid && !paid.emailed_at) after(() => deliver(paid.reference));
   const printable = show !== null && canMakePdf(show.content);
   const price = show && current && !paid && printable && paymentsOn() ? await getPrice() : null;
+  const usdCents = show ? null : await getUsdCents();
   const download =
     show && paid ? (
       <>
@@ -131,7 +133,7 @@ export async function DocumentScreen({
                   project={project.id}
                   version={show.version}
                   amount={price.amount}
-                  dollars={`$${PRICE_USD}`}
+                  dollars={dollars(price.usdCents)}
                   naira={naira.format(price.amount / 100)}
                   returned={returned}
                 />
@@ -195,7 +197,8 @@ export async function DocumentScreen({
                 fingerprint={now!.fingerprint}
               />
               <p className="text-muted mt-4 leading-relaxed">
-                Approving is free. You can then get it as a PDF for ${PRICE_USD}.
+                Approving is free. You can then get it as a PDF
+                {usdCents === null ? "" : ` for ${dollars(usdCents)}`}.
               </p>
             </>
           )}

@@ -1,19 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import {
-  asNewVisitor,
-  database,
-  linkIn,
-  mailTo,
-  newEmail,
-  openedProject,
-  openReview,
-  payFor,
-  requestSignIn,
-} from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { asAdmin, database, mailTo, newEmail, openedProject, openReview, payFor } from "./helpers";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
-const adminEmail = () => `e2e-admin-${test.info().project.name}@example.com`;
 const check = async (page: Page) => {
   // Between two pages the title is gone for a moment. One that never comes still fails.
   await expect(page).toHaveTitle(/\S/);
@@ -24,24 +13,6 @@ const fits = async (page: Page) =>
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
-
-/** A second person, signed in with the link from their own inbox. */
-async function asAdmin(browser: Browser) {
-  const email = adminEmail();
-  await database().from("sign_in_requests").delete().eq("email", email);
-  const page = await (await browser.newContext(test.info().project.use)).newPage();
-  await asNewVisitor(page);
-  // Not how many there are: a full inbox drops an old one for each new one.
-  const newest = async () => (await mailTo(email))[0]?.ID;
-  const before = await newest();
-  await requestSignIn(page, email);
-  await expect.poll(newest).not.toBe(before);
-  await page.goto(linkIn((await mailTo(email))[0]!));
-  await button(page, "Continue").first().click();
-  await page.getByRole("link", { name: "Admin", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
-  return page;
-}
 
 test("others get nothing of the dashboard", async ({ page }) => {
   test.setTimeout(60_000);
@@ -58,6 +29,7 @@ test("others get nothing of the dashboard", async ({ page }) => {
     `/projects/${project}/document?version=1`,
     "/clients",
     "/payments",
+    "/price",
     "/messages",
     "/log",
     "/quality",

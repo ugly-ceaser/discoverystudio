@@ -1,32 +1,12 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import {
-  closeWith,
-  database,
-  mailTo,
-  newEmail,
-  openedProject,
-  openPayment,
-  openReview,
-  payFor,
-} from "./helpers";
+import { closeWith, database, mailTo, openApproved, openPayment, payFor } from "./helpers";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const panel = (page: Page) => page.getByRole("complementary");
 const download = (page: Page) => page.getByRole("link", { name: "Download the PDF" });
 
-async function openApproved(page: Page, idea = "Online booking [ai]") {
-  const email = newEmail();
-  await openReview(page, idea, ["We run a clinic"], email);
-  await button(page, /^This is right/).click();
-  await button(page, "Approve everything").click();
-  await page.getByRole("link", { name: "Read your document" }).click();
-  await button(page, "Approve this document").click();
-  await expect(panel(page)).toContainText("You approved version 1");
-  const { project } = await openedProject(page);
-  return { email, project };
-}
 async function payments(project: string) {
   const { data } = await database()
     .from("payments")

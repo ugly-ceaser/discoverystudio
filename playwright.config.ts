@@ -15,8 +15,24 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL: `http://localhost:${port}`, channel: "chrome" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
-    { name: "mobile", use: { ...devices["Pixel 7"], channel: "chrome" } },
+    {
+      name: "desktop",
+      testIgnore: "price.spec.ts",
+      use: { ...devices["Desktop Chrome"], channel: "chrome" },
+    },
+    {
+      name: "mobile",
+      testIgnore: "price.spec.ts",
+      use: { ...devices["Pixel 7"], channel: "chrome" },
+    },
+    // The price is the same for everybody, so it only changes when nobody else is paying.
+    // By itself: `npx playwright test --project price --no-deps`.
+    {
+      name: "price",
+      testMatch: "price.spec.ts",
+      dependencies: ["desktop", "mobile"],
+      use: { ...devices["Desktop Chrome"], channel: "chrome" },
+    },
   ],
   webServer: [
     {
@@ -35,7 +51,8 @@ export default defineConfig({
       reuseExistingServer: false,
       // These win over .env.local, so tests never reach the real OpenAI or Paystack.
       env: {
-        ADMIN_EMAILS: "e2e-admin-desktop@example.com, E2E-admin-mobile@example.com",
+        ADMIN_EMAILS:
+          "e2e-admin-desktop@example.com, E2E-admin-mobile@example.com, e2e-admin-price@example.com",
         CRON_SECRET: "e2e-cron",
         OPENAI_API_KEY: "test",
         OPENAI_BASE_URL: `http://127.0.0.1:${port + 1}/v1`,

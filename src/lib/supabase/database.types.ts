@@ -437,6 +437,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"prices": {
+                  Row: {
+                    "created_at": string,"id": number,"usd_cents": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"usd_cents": number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"usd_cents"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"project_summaries": {
                   Row: {
                     "basis": string,"content": NonNullable<Json>,"project_id": string,"written_at": string
@@ -725,6 +739,9 @@ isOneToOne: false
                            },
 "admin_resend":
 { Args: { "p_admin": string,"p_email": string,"p_reference": string }; Returns: string
+                           },
+"admin_set_price":
+{ Args: { "p_admin": string,"p_email": string,"p_from": number,"p_reason": string,"p_to": number }; Returns: string
                            },
 "adopt_answers":
 { Args: { "p_project": string,"p_responses": (string)[],"p_user": string }; Returns: string
