@@ -174,8 +174,23 @@ export async function openPayment(page: Page) {
   return popup;
 }
 
+/**
+ * Presses a button that closes Paystack's window. A slow machine can lose a click on a
+ * window that only just opened, so it presses again, but only while the window is open.
+ * What our page does once it is closed is for the test to check.
+ */
+export async function closeWith(page: Page, name: string) {
+  const opened = page.locator('iframe[title="Pay with Paystack"]');
+  await expect(async () => {
+    if (await opened.isVisible())
+      await opened.contentFrame().getByRole("button", { name }).click({ timeout: 2_000 });
+    await expect(opened).toBeHidden({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 /** From an approved document to a paid one. */
 export async function payFor(page: Page) {
-  await (await openPayment(page)).getByRole("button", { name: "Pay now" }).click();
+  await openPayment(page);
+  await closeWith(page, "Pay now");
   await expect(page.getByRole("link", { name: "Download the PDF" })).toBeVisible();
 }
