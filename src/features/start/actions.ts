@@ -8,7 +8,7 @@ import { checkForm, emailField, type FieldErrors } from "@/lib/form";
 import { log } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/server/auth";
-import { rememberVisit } from "@/server/visit";
+import { forgetVisit, rememberVisit } from "@/server/visit";
 import { visitorHash } from "@/server/visitor";
 import { newProjectSchema, startSchema, type NewProject, type Start } from "./schema";
 import { addProject, openProject, requestSignIn, requestStart, resendLink } from "./service";
@@ -116,5 +116,6 @@ export async function signOut() {
   const supabase = await createClient();
   // This device only. Other devices stay signed in.
   await supabase.auth.signOut({ scope: "local" });
+  await forgetVisit();
   redirect("/");
 }

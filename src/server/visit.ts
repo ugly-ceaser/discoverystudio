@@ -40,6 +40,11 @@ export async function getMember() {
 
 export const isReturning = async () => (await cookies()).has(SEEN);
 
+/** For someone who signs out: the next visitor is greeted like anybody else. */
+export async function forgetVisit() {
+  (await cookies()).delete(SEEN);
+}
+
 /** Says only that someone signed in here, never who. Browsers are often shared. */
 export async function rememberVisit() {
   (await cookies()).set(SEEN, "1", {

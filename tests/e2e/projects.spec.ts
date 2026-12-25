@@ -139,8 +139,10 @@ test("signing out closes the project on that device", async ({ page }) => {
   const url = page.url();
   await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
   await expect(page).toHaveURL("/");
+  // Whoever comes next is greeted like anybody else.
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Continue your project" })).toBeVisible();
 });
 
 test("pages know new, signed-in and returning visitors apart", async ({ page }) => {
@@ -161,9 +163,9 @@ test("pages know new, signed-in and returning visitors apart", async ({ page }) 
   await page.getByRole("link", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What are you building?" })).toBeVisible();
 
-  // Signed out on the same browser: greeted, but nothing private is shown.
-  await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
-  await expect(page).toHaveURL("/");
+  // Their session ended by itself: greeted, but nothing private is shown.
+  await page.context().clearCookies({ name: /^sb-/ });
+  await page.goto("/");
   await expect(page.getByText("Clinic booking")).toHaveCount(0);
   await page.getByRole("link", { name: "Continue your project" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
