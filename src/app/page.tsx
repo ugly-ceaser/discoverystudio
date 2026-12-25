@@ -13,7 +13,7 @@ import { getVisit } from "@/server/visit";
 export const metadata: Metadata = {
   title: { absolute: "Discovery Studio: get the product in your head clearly written down" },
   description:
-    "Answer simple questions, approve each requirement, and get your product requirements document by email. $8 per document.",
+    "Answer simple questions, approve each requirement, and get your Product Blueprint by email. $8 per document.",
 };
 
 const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
@@ -21,7 +21,7 @@ const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
 const steps = [
   { title: "Tell us your idea", detail: "We ask one simple question at a time." },
   { title: "Check we got it right", detail: "See each requirement beside your own words." },
-  { title: "Get your PRD", detail: "We email the PDF as soon as it’s ready." },
+  { title: "Get your Product Blueprint", detail: "We email the PDF as soon as it’s ready." },
 ];
 
 const headerLinks = {
@@ -92,15 +92,13 @@ export default async function HomePage() {
                     The product in your head, <span className="lg:block">clearly written down</span>
                   </h1>
                   <p className="mt-6 text-[1.75rem] leading-tight font-bold tracking-[-0.02em] sm:text-[clamp(1.75rem,4.8svh,2.75rem)]">
-                    Your finished PRD for <span className="text-highlight">$8</span>
+                    Your Product Blueprint for <span className="text-highlight">$8</span>
                   </p>
                   <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-balance sm:max-w-none">
                     <span className="sm:block">
                       Answer simple questions, approve every requirement,{" "}
                     </span>
-                    <span className="sm:block">
-                      and get your product requirements document by email.
-                    </span>
+                    <span className="sm:block">and get a clear plan you can share, by email.</span>
                   </p>
                 </>
               )}
@@ -124,7 +122,7 @@ export default async function HomePage() {
               <span className="focus-on-scroll block text-[clamp(9rem,28vw,21rem)] leading-[0.8] tracking-[-0.07em]">
                 $8
               </span>
-              <span className="mt-8 block">for each PRD</span>
+              <span className="mt-8 block">for each Product Blueprint</span>
             </h2>
             <div>
               <ol className="list-decimal space-y-7 pl-8 text-2xl leading-snug font-bold tracking-tight">

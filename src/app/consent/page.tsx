@@ -22,7 +22,7 @@ const sections: TextSection[] = [
   {
     title: "What we use it for",
     items: [
-      "To email your private link and your finished PRD.",
+      "To email your private link and your finished Product Blueprint.",
       "To turn your answers into requirements for you to approve, with help from AI.",
     ],
   },

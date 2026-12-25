@@ -5,7 +5,8 @@ import { BUSINESS } from "@/lib/business";
 
 export const metadata: Metadata = {
   title: "Refunds",
-  description: "What you get when you pay for a PRD, and why payments are not refunded.",
+  description:
+    "What you get when you pay for a Product Blueprint, and why payments are not refunded.",
 };
 
 const link = "font-semibold underline underline-offset-4";

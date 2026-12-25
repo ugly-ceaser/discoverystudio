@@ -25,7 +25,7 @@ const sections: TextSection[] = [
   {
     title: "Why we use it",
     items: [
-      "To write your PRD with you, and email it to you. You agree to this before you start.",
+      "To write your Product Blueprint with you, and email it to you. You agree to this before you start.",
       "To take your payment, answer your messages and keep the site safe.",
       "We don’t sell your information or use it for adverts.",
     ],

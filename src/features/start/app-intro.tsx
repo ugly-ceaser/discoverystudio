@@ -15,9 +15,8 @@ const steps = [
     Art: CheckedPageArt,
   },
   {
-    title: "Get your PRD by email",
-    detail:
-      "Your product requirements document arrives as a PDF, ready to share with the people who will build it.",
+    title: "Get your Product Blueprint by email",
+    detail: "It arrives as a PDF, ready to share with the people who will build it.",
     Art: LetterArt,
   },
 ];
@@ -44,7 +43,7 @@ export function AppIntro() {
             Start with your idea
           </ButtonLink>
           <p className="text-lg leading-relaxed">
-            <strong className="block text-2xl tracking-tight">$8 for each PRD</strong>
+            <strong className="block text-2xl tracking-tight">$8 for each Product Blueprint</strong>
             You pay after you’ve approved your requirements.
           </p>
         </div>
