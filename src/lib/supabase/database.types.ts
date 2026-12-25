@@ -91,6 +91,12 @@ isOneToOne: false
       foreignKeyName: "ai_checks_trace_id_fkey"
       columns: ["trace_id"]
 isOneToOne: false
+      referencedRelation: "admin_ai_traces"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_checks_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
       referencedRelation: "ai_traces"
       referencedColumns: ["id"]
     }
@@ -109,6 +115,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"ai_reviews": {
+                  Row: {
+                    "admin_email": string,"admin_id": string,"case_id": string,"correction": string | null,"created_at": string,"explanation": string | null,"id": string,"run_at": string,"severity": string | null,"status": string,"verdict": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_email": string,"admin_id": string,"case_id": string,"correction"?: string | null,"created_at"?: string,"explanation"?: string | null,"id"?: string,"run_at": string,"severity"?: string | null,"status": string,"verdict": string
+                  }
+                  Update: {
+                    "admin_email"?: string,"admin_id"?: string,"case_id"?: string,"correction"?: string | null,"created_at"?: string,"explanation"?: string | null,"id"?: string,"run_at"?: string,"severity"?: string | null,"status"?: string,"verdict"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"ai_steps": {
                   Row: {
                     "detail": NonNullable<Json>,"duration_ms": number,"id": string,"operation": string,"parent_id": string | null,"started_at": string,"status": string,"trace_id": string
@@ -122,6 +142,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ai_steps_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
+      referencedRelation: "admin_ai_traces"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ai_steps_trace_id_fkey"
       columns: ["trace_id"]
 isOneToOne: false
@@ -598,7 +624,27 @@ isOneToOne: false
                 }
           }
           Views: {
-            "admin_ai_usage": {
+            "admin_ai_traces": {
+                  Row: {
+                    "broken": number | null,"calls": number | null,"cost": number | null,"duration_ms": number,"error": string | null,"id": string,"kind": string,"name": string | null,"project_id": string,"started_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"admin_ai_usage": {
                   Row: {
                     "calls": number | null,"cost": number | null,"failed": number | null,"project_id": string,"purpose": string,"tokens": number | null
                   }
@@ -665,7 +711,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admin_open_project":
+            "admin_ai_quality":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+"admin_open_project":
 { Args: { "p_admin": string,"p_email": string,"p_project": string }; Returns: boolean
                            },
 "admin_overview":

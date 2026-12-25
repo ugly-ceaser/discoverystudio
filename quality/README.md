@@ -35,3 +35,10 @@ release. It does not notice changes to the engine's own code: run the lab after 
 
 It compares versions with each other. It is not a percentage of correct answers: nobody has
 compared the judge with people's verdicts yet.
+
+## Where to see it
+
+Admins find it under AI quality: numbers from real interviews (counts, speed and cost, never
+what a client wrote), every piece of AI work step by step, and the last saved run of this lab.
+There they can say what they think of each result. Those opinions are in `ai_reviews`, cannot
+be changed, and show how often people and the lab agree.
