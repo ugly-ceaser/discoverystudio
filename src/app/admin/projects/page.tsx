@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminList, aiCost, StageBadge, textLink } from "@/features/admin/parts";
 import { listProjects, listQuery, STAGES } from "@/features/admin/queries";
+import { Badge } from "@/components/ui/badge";
 import { exactTime } from "@/lib/date";
 import { requireAdmin } from "@/server/auth";
 
@@ -14,7 +15,7 @@ export default async function AdminProjectsPage({ searchParams }: PageProps<"/ad
     <AdminList
       path="/admin/projects"
       title="Projects"
-      searchLabel="Search by project, company, email or idea"
+      searchLabel="Search by project or email"
       filterLabel="Stage"
       filters={STAGES}
       query={query}
@@ -35,7 +36,16 @@ export default async function AdminProjectsPage({ searchParams }: PageProps<"/ad
             </span>
           ),
         },
-        { key: "stage", header: "Stage", cell: ({ stage }) => <StageBadge stage={stage} /> },
+        {
+          key: "stage",
+          header: "Stage",
+          cell: ({ stage, shared_until }) => (
+            <span className="flex flex-wrap gap-1">
+              <StageBadge stage={stage} />
+              {shared_until ? <Badge>Shared with you</Badge> : null}
+            </span>
+          ),
+        },
         {
           key: "questions",
           header: "Questions",

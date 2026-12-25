@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categories, categoryLimit, findCategory, INTERVIEW_VERSION, LIMITS } from "./categories";
+import { categoriesFor, categoryLimit, findCategory, type Limits } from "./categories";
 import {
   categoryState,
   extraLimits,
@@ -16,8 +16,17 @@ import {
   type ItemState,
 } from "./engine";
 
+/** What sessions of version 3 began with, and keep. */
+const LIMITS: Limits = {
+  total: 40,
+  category: 5,
+  categories: { functionality: 8 },
+  clarifications: 2,
+};
+const categories = categoriesFor(3);
+
 const fresh = (change: Partial<Interview> = {}): Interview => ({
-  version: INTERVIEW_VERSION,
+  version: 3,
   type: "web_app",
   limits: LIMITS,
   asked: [],
@@ -201,8 +210,8 @@ describe("choosing a question", () => {
   });
 
   it("always has a prepared question", () => {
-    for (const { category, item } of play(fresh(), () => "unclear").asked)
-      expect(preparedQuestion({ category, item, clarification: false }).text).toBeTruthy();
+    for (const { item } of play(fresh(), () => "unclear").asked)
+      expect(preparedQuestion({ item }).text).toBeTruthy();
   });
 });
 

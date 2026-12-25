@@ -115,7 +115,7 @@ export async function openReview(page: Page, idea: string, answers: string[], em
   await finishSetup(page, email, idea);
   await button("Start discovery").click();
   const heading = page.getByRole("heading", { level: 1 });
-  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  const box = page.getByRole("textbox", { name: "Something different, or more detail" });
   for (const words of answers) {
     const before = await heading.textContent();
     await box.fill(words);

@@ -46,7 +46,7 @@ function announce(page: Page, reference: string, secret = "whsec_e2e") {
 /** The money arrives while our page knows nothing about it. */
 const paidAtPaystack = (reference: string) => fetch(`http://127.0.0.1:3102/pay/${reference}?quiet`);
 const documents = async (email: string) =>
-  (await mailTo(email)).filter(({ Subject }) => Subject === "Your product requirements document");
+  (await mailTo(email)).filter(({ Subject }) => Subject === "Your Product Blueprint");
 
 test("a client pays, downloads the PDF and gets it by email once", async ({ page }) => {
   test.setTimeout(90_000);
@@ -85,7 +85,9 @@ test("a client pays, downloads the PDF and gets it by email once", async ({ page
 
   await expect.poll(async () => (await documents(email)).length).toBe(1);
   const [mail] = await documents(email);
-  expect(mail!.Attachments.map(({ FileName }) => FileName)).toEqual(["clinic-booking-prd-v1.pdf"]);
+  expect(mail!.Attachments.map(({ FileName }) => FileName)).toEqual([
+    "clinic-booking-blueprint-v1.pdf",
+  ]);
   await expect.poll(async () => (await payments(project))[0]!.emailed_at).not.toBeNull();
   const [payment, ...others] = await payments(project);
   expect(others).toEqual([]);
@@ -99,7 +101,7 @@ test("a client pays, downloads the PDF and gets it by email once", async ({ page
     page.waitForEvent("download"),
     page.getByRole("link", { name: "Download PDF again" }).click(),
   ]);
-  expect(file.suggestedFilename()).toBe("clinic-booking-prd-v1.pdf");
+  expect(file.suggestedFilename()).toBe("clinic-booking-blueprint-v1.pdf");
   await page.screenshot({ path: test.info().outputPath("list.png") });
 
   // Paystack repeats itself, and nothing happens twice.

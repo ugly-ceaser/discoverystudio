@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 /** What happens on the server, at about the time it usually happens. */
-const STAGES = [
-  { after: 3_500, text: "Working out what to ask next" },
-  { after: 7_000, text: "Checking the next question" },
-  { after: 13_000, text: "Taking a little longer than usual" },
+const STEPS = [
+  { after: 0, text: "Reading your answer" },
+  { after: 2_500, text: "Working out what to ask next" },
+  { after: 5_500, text: "Making sure the question is clear" },
 ];
+const SLOW_AFTER = 13_000;
 const SHOWN = 280;
 
 /** The start of an answer, in the short pieces a reader takes in one at a time. */
@@ -37,18 +38,24 @@ export function Thinking({
   as?: "h1" | "h3";
 }) {
   const title = useRef<HTMLHeadingElement>(null);
-  const [stage, setStage] = useState<string | null>(null);
+  const first = answer && answer.text.trim().length + answer.chosen.length > 0 ? 0 : 1;
+  const [step, setStep] = useState(first);
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (takeFocus) title.current?.focus();
-    const timers = STAGES.map(({ after, text }) => setTimeout(() => setStage(text), after));
+    const timers = STEPS.flatMap(({ after }, index) =>
+      index > first ? [setTimeout(() => setStep(index), after)] : [],
+    );
+    timers.push(setTimeout(() => setSlow(true), SLOW_AFTER));
     return () => timers.forEach(clearTimeout);
-  }, [takeFocus]);
+  }, [takeFocus, first]);
 
   const words = answer ? phrases(answer.text) : [];
   const chosen = answer?.chosen ?? [];
   const reads = words.length + chosen.length > 0;
   const pace = Math.min(550, 2_800 / Math.max(words.length + chosen.length, 1));
-  const text = stage ?? (reads ? reading : STAGES[0]!.text);
+  const steps = STEPS.map(({ text }, index) => (index === 0 ? reading : text)).slice(first);
+  const text = steps[step - first]!;
   return (
     <div>
       <Heading
@@ -65,8 +72,45 @@ export function Thinking({
       </Heading>
       {/* The heading itself is read out when it takes focus. */}
       <p role="status" className="sr-only">
-        {takeFocus ? stage : text}
+        {slow
+          ? "This is taking a little longer than usual. Your answer is saved."
+          : takeFocus && step === first
+            ? null
+            : text}
       </p>
+      {/* What is done, what is happening and what comes after it. */}
+      <ol aria-hidden className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+        {steps.map((name, index) => {
+          const state = index + first < step ? "done" : index + first === step ? "now" : "later";
+          return (
+            <li
+              key={name}
+              className={cn(
+                "flex items-center gap-2 text-sm",
+                state === "later" ? "text-muted" : "text-pine font-semibold",
+              )}
+            >
+              {state === "now" ? (
+                <span className="spinner" />
+              ) : (
+                <svg viewBox="0 0 16 16" className="size-4">
+                  {state === "done" ? (
+                    <path d="m2 8.5 4 4L14 4" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                  ) : (
+                    <circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" />
+                  )}
+                </svg>
+              )}
+              {name}
+            </li>
+          );
+        })}
+      </ol>
+      {slow ? (
+        <p className="text-muted mt-3">
+          This is taking a little longer than usual. Your answer is saved.
+        </p>
+      ) : null}
       {reads ? (
         <div className="mt-6 max-w-prose text-lg leading-relaxed">
           {chosen.length > 0 ? (
@@ -101,14 +145,30 @@ export function Thinking({
         </div>
       ) : null}
       {/* The next question, still being written. */}
-      <div aria-hidden className="border-rule mt-10 grid max-w-xl gap-3 border-t pt-8">
-        {["h-7 w-11/12", "h-7 w-3/5", "mt-2 h-3.5 w-4/5"].map((size, index) => (
-          <div
-            key={size}
-            className={`draft-line bg-rule rounded-sm ${size}`}
-            style={at(index * 220)}
-          />
-        ))}
+      <div aria-hidden className="border-rule mt-8 border-t pt-7">
+        <div className="grid max-w-xl gap-3">
+          {["h-7 w-11/12", "h-7 w-3/5", "mt-1 h-3.5 w-4/5"].map((size, index) => (
+            <div
+              key={size}
+              className={`draft-line bg-rule rounded-sm ${size}`}
+              style={at(index * 220)}
+            />
+          ))}
+        </div>
+        <div className="mt-7 grid gap-2 @3xl:grid-cols-2 @3xl:gap-3">
+          {[0, 1, 2, 3].map((index) => (
+            <div
+              key={index}
+              className="border-rule flex min-h-15 items-center gap-3 rounded-md border px-4"
+            >
+              <span className="border-rule size-5 shrink-0 rounded-sm border-2" />
+              <span
+                className="draft-line bg-rule h-3 w-3/5 rounded-sm"
+                style={at(660 + index * 180)}
+              />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

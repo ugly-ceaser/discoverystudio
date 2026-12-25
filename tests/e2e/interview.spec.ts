@@ -38,7 +38,7 @@ const questions = (() => {
   for (let next = nextTarget(interview); next; next = nextTarget(interview)) {
     interview.asked.push(next);
     interview.items[next.item] = "answered";
-    all.push({ ...next, ...preparedQuestion(next) });
+    all.push({ ...next, ...preparedQuestion(next, "Clinic booking") });
   }
   return all;
 })();
@@ -46,7 +46,8 @@ const firstOf = (category: string) => questions.find((question) => question.cate
 
 const heading = (page: Page, text: string) => page.getByRole("heading", { name: text, level: 1 });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const box = (page: Page) => page.getByRole("textbox", { name: "Something else, or more detail" });
+const box = (page: Page) =>
+  page.getByRole("textbox", { name: "Something different, or more detail" });
 const next = (page: Page) => button(page, "Save and continue").click();
 async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -99,7 +100,7 @@ test("not sure, doesn't apply and skipped stay different", async ({ page }) => {
   await button(page, "Skip for now").click();
   await expect(heading(page, questions[3]!.text)).toBeVisible();
   await button(page, "Skip this topic").click();
-  await expect(heading(page, firstOf("goals").text)).toBeVisible();
+  await expect(heading(page, firstOf("functions").text)).toBeVisible();
   await button(page, "Finish now").click();
   await page.getByRole("dialog").getByRole("button", { name: "Finish now" }).click();
 
@@ -110,13 +111,13 @@ test("not sure, doesn't apply and skipped stay different", async ({ page }) => {
   await expect(answer(questions[0]!.text)).toContainText("Still deciding");
   await expect(answer(questions[1]!.text)).toContainText("Doesn’t apply");
   await expect(answer(questions[2]!.text)).toContainText("Skipped");
-  await expect(answer(firstOf("goals").text)).toContainText("Not answered");
+  await expect(answer(firstOf("functions").text)).toContainText("Not answered");
   await expectAccessible(page);
 
   // Coming back offers what was left, but never asks about what was settled.
   await page.getByRole("link", { name: "Back to Clinic booking" }).click();
   await button(page, "Answer more questions").click();
-  await expect(heading(page, firstOf("goals").text)).toBeVisible();
+  await expect(heading(page, firstOf("functions").text)).toBeVisible();
 });
 
 test("a client goes back, changes an answer and carries on", async ({ page }) => {

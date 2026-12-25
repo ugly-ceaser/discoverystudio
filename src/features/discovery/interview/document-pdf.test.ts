@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { DocumentContent } from "./document";
+import { buildBlueprint } from "./blueprint";
 import { canMakePdf, makePdf, pdfName } from "./document-pdf";
 
 vi.mock("server-only", () => ({}));
@@ -35,13 +36,58 @@ const content = (change: Partial<DocumentContent> = {}): DocumentContent => ({
   ...change,
 });
 
+/** Eighty lines of many lengths in many sections, so that titles meet the end of a page. */
+function blueprintOf(shift: number) {
+  const keys = ["summary", "overview", "background", "audience", "roles", "features", "journeys"];
+  const more = ["data", "design", "releases", "acceptance", "security", "rules", "risks"];
+  const [topic] = content().topics;
+  const base = content({
+    format: 3,
+    leftOut: [{ title: "Payments", reason: "Nothing is sold.", quotes: [] }],
+    open: [
+      { topic: "", about: "The colours", why: "unsure", detail: null, quotes: [] },
+      { topic: "", about: "Opening hours", why: "unclear", detail: "Weekends?", quotes: [] },
+      { topic: "", about: "Backups", why: "waiting", detail: null, quotes: [] },
+    ],
+    topics: [...keys, ...more].map((key, index) => ({
+      ...topic!,
+      key,
+      title: key,
+      lines: Array.from({ length: 1 + ((index + shift) % 5) }, (_, at) => ({
+        ...topic!.lines[0]!,
+        id: `${key}-${at}`,
+        ref: `${index}.${at}`,
+        text: `Point ${key}${at} ${"has some more words ".repeat((index * 3 + at + shift) % 17)}end.`,
+        ...(at === 1 && { suggested: true as const, quotes: [], about: `Idea ${key}` }),
+      })),
+    })),
+  });
+  return { ...base, blueprint: buildBlueprint(base) };
+}
+
 /** The text of each page. */
 async function read(input: DocumentContent) {
   const file = await makePdf({ content: input, version: 2, approvedAt: "2026-12-25T00:00:00Z" });
   const pdf = await getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
   const pages: string[] = [];
+  const overlaps: string[] = [];
   for (let number = 1; number <= pdf.numPages; number++) {
     const { items } = await (await pdf.getPage(number)).getTextContent();
+    const placed = items.flatMap((item) =>
+      "str" in item && item.str.trim() && item.height > 2
+        ? [{ text: item.str, x: item.transform[4], y: item.transform[5], ...item, str: "" }]
+        : [],
+    );
+    for (const [at, one] of placed.entries())
+      for (const two of placed.slice(at + 1)) {
+        const apart = Math.abs(one.y - two.y);
+        const beside = one.x + one.width <= two.x + 1 || two.x + two.width <= one.x + 1;
+        // Text on one line stands beside the other, and lines keep their distance.
+        if (!beside && apart < 0.7 * Math.min(one.height, two.height))
+          overlaps.push(`page ${number}: "${one.text}" and "${two.text}"`);
+      }
+    for (const { y, x, width, text } of placed)
+      if (y < 20 || x < 40 || x + width > 595 - 40) overlaps.push(`page ${number} edge: ${text}`);
     pages.push(
       items
         .map((item) => ("str" in item ? item.str : ""))
@@ -49,7 +95,7 @@ async function read(input: DocumentContent) {
         .replace(/\s+/g, " "),
     );
   }
-  return { pages, all: pages.join(" "), outline: await pdf.getOutline() };
+  return { pages, overlaps, all: pages.join(" "), outline: await pdf.getOutline() };
 }
 
 describe("makePdf", () => {
@@ -152,6 +198,34 @@ describe("makePdf", () => {
       expect(all).toContain(words);
   });
 
+  it.each([0, 1, 2, 3, 4])("prints a blueprint without a flaw (%i)", async (shift) => {
+    const input = blueprintOf(shift);
+    const { pages, overlaps, all, outline } = await read(input);
+    expect(overlaps).toEqual([]);
+    expect(outline.map(({ title }) => title)).toEqual([
+      "01 The big picture",
+      "02 The people using it",
+      "03 How the product works",
+      "04 What’s in the first version",
+      "05 What makes it complete",
+      "06 Decisions and open questions",
+      "Where this comes from",
+    ]);
+    for (const page of pages) expect(page.length).toBeGreaterThan(80);
+    // Every line, and the page number that the contents promise for each chapter.
+    for (const { lines } of input.topics)
+      for (const { text } of lines) expect(all).toContain(text.split(" ")[1]);
+    for (const { title, number } of input.blueprint.chapters) {
+      const contents = pages.find((page) => page.includes("In this blueprint"))!;
+      const page = Number(contents.match(new RegExp(`${number} +${title} +(\\d+)`))![1]);
+      expect(pages[page - 1]).toContain(`${number} ${title}`);
+    }
+    expect(all).toContain("Recommended");
+    expect(all).toContain("Nothing is sold.");
+    expect(all).toContain("Our recommendations that you haven’t decided on");
+    expect(all).toMatch(/Behind 1\.\d/);
+  });
+
   it("never leaves a title alone at the bottom of a page", async () => {
     // Topics of different lengths, so that some titles fall near the end of a page.
     const [topic] = content().topics;
@@ -195,12 +269,12 @@ describe("makePdf", () => {
     for (const word of ["₦5,000", "ɗaki", "Привет"]) expect(all).toContain(word);
   });
 
-  it("refuses letters it cannot write, instead of leaving boxes", () => {
+  it("refuses letters it cannot write, instead of leaving boxes", async () => {
     for (const idea of ["حجز المواعيد", "在线预约"]) {
       expect(canMakePdf(content({ idea }))).toBe(false);
-      expect(() =>
+      await expect(
         makePdf({ content: content({ idea }), version: 1, approvedAt: "2026-12-25T00:00:00Z" }),
-      ).toThrow();
+      ).rejects.toThrow();
     }
   });
 });
@@ -209,4 +283,5 @@ it("names the file safely", () => {
   const name = (value: string) => pdfName({ content: content({ name: value }), version: 3 });
   expect(name('Élan "Smile"/../x')).toBe("elan-smile-x-prd-v3.pdf");
   expect(name("…")).toBe("product-prd-v3.pdf");
+  expect(pdfName({ content: blueprintOf(0), version: 1 })).toBe("clinic-booking-blueprint-v1.pdf");
 });

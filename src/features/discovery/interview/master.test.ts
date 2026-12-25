@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categories } from "./categories";
+import { allItems } from "./categories";
 import { master, sectionOf, sectionsFor } from "./master";
 
 /** As the client approved them on 2026-12-24. */
@@ -64,7 +64,7 @@ describe("the master structure", () => {
   });
 
   it("has exactly one place for everything we ask about", () => {
-    const items = categories.flatMap(({ items }) => items.map(({ key }) => key)).sort();
+    const items = allItems.map(({ key }) => key).sort();
     expect(master.flatMap(({ items }) => items).sort()).toEqual(items);
     // An answer about phones keeps a place when the client changes to a website.
     expect(sectionOf("functionality.phone", "website").key).toBe("platforms");

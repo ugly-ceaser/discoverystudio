@@ -3,8 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataList } from "@/components/ui/data-list";
 import { Panel } from "@/components/ui/panel";
 import { findTopic } from "@/features/discovery/engine";
-import { findCategory } from "@/features/discovery/interview/categories";
-import { titleOf } from "@/features/discovery/interview/checks";
+import { leftOutTitle, titleOf } from "@/features/discovery/interview/categories";
 import type { LoadedInterview } from "@/features/discovery/interview/queries";
 import { getReview, type ReviewLine } from "@/features/discovery/interview/review";
 import { getSuggestions } from "@/features/discovery/interview/suggestions";
@@ -137,7 +136,7 @@ export function Answers({
   const rows = interview
     ? interview.questions.map(({ response, category, revised, source, ...question }) => ({
         ...question,
-        topic: findCategory(category)?.title,
+        topic: leftOutTitle(category),
         written: response?.text ?? "",
         chosen: response?.chosen ?? [],
         revised,
@@ -190,13 +189,14 @@ export function Answers({
 /** Documents, payments, AI use, and the two things an admin can do. */
 export async function Records({
   project,
-  interview,
+  shared,
 }: {
   project: string;
-  interview: LoadedInterview | null;
+  /** Whether the client lets us read the documents. */
+  shared: boolean;
 }) {
-  const { documents, payments, ai, actions } = await getProjectRecords(project);
-  const finished = interview && ["review", "approved"].includes(interview.state);
+  const { documents, payments, ai, actions, session } = await getProjectRecords(project);
+  const finished = session && ["review", "approved"].includes(session.state);
   return (
     <div className="grid gap-12">
       <Panel title="Approved documents">
@@ -206,12 +206,19 @@ export async function Records({
           <ul className="grid gap-1">
             {documents.map(({ version, approved_at }) => (
               <li key={version}>
-                <Link
-                  href={`/admin/projects/${project}/document?version=${version}`}
-                  className={`${textLink} inline-flex min-h-11 items-center`}
-                >
-                  Version {version}, approved {longDate(approved_at)}
-                </Link>
+                {shared ? (
+                  <Link
+                    prefetch={false}
+                    href={`/admin/projects/${project}/document?version=${version}`}
+                    className={`${textLink} inline-flex min-h-11 items-center`}
+                  >
+                    Version {version}, approved {longDate(approved_at)}
+                  </Link>
+                ) : (
+                  <>
+                    Version {version}, approved {longDate(approved_at)}
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -242,12 +249,12 @@ export async function Records({
         <Panel
           title="Reopen the interview"
           description={
-            interview.state === "approved"
+            session.state === "approved"
               ? "The client can answer up to 5 more questions. Their answers stay, but they have to approve again. Approved documents don’t change."
               : "The client can answer up to 5 more questions. Their answers stay."
           }
         >
-          <ReopenForm key={interview.version} project={project} version={interview.version} />
+          <ReopenForm key={session.version} project={project} version={session.version} />
         </Panel>
       ) : null}
       <Panel title="What admins did">

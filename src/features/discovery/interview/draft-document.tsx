@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { titleOf } from "./checks";
+import { titleOf } from "./categories";
 import type { DraftLine } from "./queries";
 
 const at = (ms: number) => ({ "--at": `${ms}ms` }) as CSSProperties;

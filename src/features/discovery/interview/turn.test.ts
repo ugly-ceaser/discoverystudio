@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResult } from "@/server/ai/ask";
-import { categories, INTERVIEW_VERSION, LIMITS } from "./categories";
+import { categoriesFor } from "./categories";
 import type { Interview, ItemState } from "./engine";
 import type { Draft } from "./prompts";
 import type { InterviewQuestion, LoadedInterview } from "./queries";
@@ -16,7 +16,15 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (table: string) => {
       const result =
         table === "projects"
-          ? { data: { type: "website", discovery_starts: { idea: "Clinic booking" } }, error: null }
+          ? {
+              data: {
+                name: "ClinicFlow",
+                company: null,
+                type: "website",
+                discovery_starts: { idea: "Clinic booking" },
+              },
+              error: null,
+            }
           : { data: [], count: mocks.calls, error: null };
       const query: Record<string, unknown> = {
         then: (done: (value: unknown) => unknown) => Promise.resolve(result).then(done),
@@ -26,6 +34,11 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
+
+/** What sessions of version 3 began with, and keep. */
+const LIMITS = { total: 40, category: 5, categories: { functionality: 8 }, clarifications: 2 };
+const INTERVIEW_VERSION = 3;
+const categories = categoriesFor(3);
 
 type Ask = AiRequest<never>;
 type Input = { new: { question: string }[] };
@@ -42,15 +55,16 @@ function script(replies: Script) {
 }
 const purposes = () => mocks.ask.mock.calls.map(([{ purpose }]) => purpose);
 
-const draft = (item: string, question = `What about ${item}?`): Draft => ({
-  item,
+const draft = (item: string, question = `What about ${item}?`, from = 0): Draft => ({
+  item: item as Draft["item"],
+  based_on: { from, quote: "clinic" },
   question,
   meaning: "What it means.",
   why: "Why it helps.",
   multiple: false,
   options: ["Yes", "No"].map((label) => ({ label, explanation: `${label} it is.` })),
 });
-const fine = { same_as: 0, already_answered: false, fits: true };
+const fine = { same_as: 0, already_answered: false, fits: true, assumes: false, useful: true };
 const allFine = (_: Ask, input: Input) => ({
   questions: input.new.map(() => fine),
 });
@@ -82,6 +96,7 @@ function loaded(
     source: "ai",
     status: change.kind ?? "answered",
     revised: false,
+    seconds: 0,
     response: {
       id: `r${index + 1}`,
       kind: change.kind ?? "answered",
@@ -146,7 +161,7 @@ describe("a turn", () => {
       read_answer: () => ({
         ...covered(),
         items: [{ item: "business.what", state: "partly" }],
-        next_question: draft("business.what"),
+        next_question: draft("business.what", "Which care do you give?", 1),
       }),
       check_question: allFine,
     });
@@ -304,11 +319,14 @@ describe("the first question", () => {
   it("comes from the client's own idea", async () => {
     script({
       draft_question: (_, input) => {
-        expect(input).toMatchObject({ opening: true, project: { idea: "Clinic booking" } });
-        return { next_question: draft("business.what", "What care does your clinic give?") };
+        expect(input).toMatchObject({
+          opening: true,
+          client: { name: "ClinicFlow", description: "Clinic booking" },
+        });
+        return { next_question: draft("definition.overview", "What care does your clinic give?") };
       },
       check_question: (request, input) => {
-        expect(input).toMatchObject({ client_idea: "Clinic booking" });
+        expect(input).toMatchObject({ client: { description: "Clinic booking" } });
         return allFine(request, input);
       },
     });
@@ -316,12 +334,65 @@ describe("the first question", () => {
     expect(settled().p_next).toMatchObject({
       source: "ai",
       text: "What care does your clinic give?",
+      basis: { kind: "idea", quote: "Clinic" },
     });
   });
   it("is a prepared one when AI is down, so discovery still starts", async () => {
     script({ draft_question: () => "timeout" });
     await startInterview("p", "u");
-    expect(settled().p_next).toMatchObject({ source: "prepared", text: prepared("business.what") });
+    expect(settled().p_next).toMatchObject({
+      source: "prepared",
+      text: "Could you tell us a little more about ClinicFlow, and what you’d like it to do?",
+      basis: { kind: "name", quote: "ClinicFlow" },
+    });
+  });
+  it("starts with the limits of the four parts", async () => {
+    script({ draft_question: () => "timeout" });
+    await startInterview("p", "u");
+    expect(settled()).toMatchObject({
+      p_version: 4,
+      p_limits: {
+        total: 20,
+        category: 0,
+        categories: { definition: 4, scope: 5, functions: 8, done: 3 },
+        clarifications: 2,
+      },
+    });
+  });
+});
+
+describe("a question that does not come from the client", () => {
+  const next = { ...draft("business.why_now"), based_on: { from: 0, quote: "loyalty points" } };
+  it("is never shown, and gets one more try", async () => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: next }),
+      draft_question: () => ({ next_question: next }),
+      check_question: allFine,
+    });
+    await completeTurn("p", "u", loaded());
+    expect(purposes().filter((one) => one !== "check_question")).toEqual([
+      "read_answer",
+      "draft_question",
+    ]);
+    expect(mocks.refuse.mock.calls.map(([, reasons]) => reasons)).toEqual([
+      ["not_grounded"],
+      ["not_grounded"],
+    ]);
+    expect(settled().p_next!.source).toBe("prepared");
+  });
+  it.each([
+    ["assumes", true, "assumes_too_much"],
+    ["useful", false, "not_useful"],
+  ])("is refused when the check says %s: %s", async (flag, value, reason) => {
+    script({
+      read_answer: () => ({ ...covered(), next_question: draft("business.why_now") }),
+      draft_question: () => "invalid",
+      check_question: (_, input) => ({
+        questions: input.new.map(() => ({ ...fine, [flag]: value })),
+      }),
+    });
+    await completeTurn("p", "u", loaded());
+    expect(mocks.refuse).toHaveBeenCalledWith("read_answer", [reason]);
   });
 });
 

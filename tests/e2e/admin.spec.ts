@@ -81,7 +81,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await payFor(client);
   const { project } = await openedProject(client);
   const documents = async () =>
-    (await mailTo(email)).filter(({ Subject }) => Subject === "Your product requirements document");
+    (await mailTo(email)).filter(({ Subject }) => Subject === "Your Product Blueprint");
   await expect.poll(async () => (await documents()).length).toBe(1);
 
   const page = await asAdmin(browser);
@@ -124,8 +124,36 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
     await fits(page);
   }
 
-  // Requirements beside the client's words, and no way to change either.
+  // Everything the client wrote is closed, whatever address the admin tries.
+  await page.goto("/admin/projects?q=We+run+a+clinic");
+  await expect(page.getByText("Nothing found")).toBeVisible();
+  for (const path of ["", "?view=requirements", "?view=answers", "/document?version=1"]) {
+    const sent = await (await page.request.get(`/admin/projects/${project}${path}`)).text();
+    expect(sent).not.toContain("We run a clinic");
+    expect(sent).not.toContain("Online booking");
+  }
   await page.goto(`/admin/projects/${project}`);
+  await expect(page.getByText("The client keeps their idea")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "About this project" })).toHaveCount(0);
+  await expect(cell("Version 1, approved")).toBeVisible();
+  await check(page);
+  await fits(page);
+
+  // The client opens it.
+  await client.goto(`/projects/${project}`);
+  await expect(client.getByRole("heading", { name: "Private to you" })).toBeVisible();
+  await expect(client.getByRole("heading", { name: "When our team opened it" })).toHaveCount(0);
+  await check(client);
+  await button(client, "Let the team see this project").click();
+  await expect(
+    client.getByRole("heading", { name: "Our team can read this project" }),
+  ).toBeVisible();
+  await check(client);
+  await fits(client);
+
+  // Requirements beside the client's words, and no way to change either.
+  await page.reload();
+  await page.getByRole("link", { name: "Requirements" }).click();
   await expect(cell("Approved by the client")).toBeVisible();
   await expect(page.locator("mark", { hasText: "We run a clinic" }).first()).toBeVisible();
   await expect(page.getByRole("main").locator("form, input, textarea, button")).toHaveCount(0);
@@ -142,6 +170,18 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await page.getByRole("link", { name: /^Version 1, approved/ }).click();
   await expect(page.getByRole("heading", { name: "Clinic booking", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Back to the project" }).click();
+  await expect(cell("Read the project")).toBeVisible();
+
+  // The client sees that, and closes it again.
+  await client.reload();
+  await expect(client.getByRole("heading", { name: "When our team opened it" })).toBeVisible();
+  await button(client, "Make it private again").click();
+  await expect(client.getByRole("heading", { name: "Private to you" })).toBeVisible();
+  expect((await page.request.get(`/admin/projects/${project}/document?version=1`)).status()).toBe(
+    404,
+  );
+  await page.reload();
+  await expect(page.getByText("The client keeps their idea")).toBeVisible();
 
   // The first email went out moments ago, so another one has to wait.
   const again = button(page, "Email again, version 1");
@@ -157,7 +197,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
     .select("state, max_questions")
     .eq("project_id", project)
     .single();
-  expect(session).toEqual({ state: "review", max_questions: 45 });
+  expect(session).toEqual({ state: "review", max_questions: 25 });
   await menu.getByRole("link", { name: "Admin log" }).click();
   await expect(cell("The client wants to add something")).toBeVisible();
 
@@ -165,7 +205,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await client.goto(`/projects/${project}`);
   await button(client, "Answer more questions").click();
   await expect(
-    client.getByRole("textbox", { name: "Something else, or more detail" }),
+    client.getByRole("textbox", { name: "Something different, or more detail" }),
   ).toBeVisible();
   await client.goto(`/projects/${project}/document?version=1`);
   await expect(client.getByRole("link", { name: "Download the PDF" })).toBeVisible();

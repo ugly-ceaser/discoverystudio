@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TopicProgress } from "../topic-progress";
-import { findCategory } from "./categories";
+import { findCategory, findItem, FOUR_PARTS } from "./categories";
 import { DraftDocument } from "./draft-document";
 import { progress } from "./engine";
 import { getDraftLines, getInterview } from "./queries";
@@ -64,10 +64,13 @@ export async function InterviewScreen({
         <TopicProgress topics={progress(rules, question.category)} />
         {category ? (
           <div className="mt-4">
-            <TopicBanner category={category} />
+            <TopicBanner
+              category={category}
+              area={rules.version >= FOUR_PARTS ? (findItem(question.item)?.title ?? null) : null}
+            />
           </div>
         ) : null}
-        <div className="mt-3 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+        <div className="mt-2 mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
           <p className="text-muted text-sm">{earlier ? "Changing an earlier answer" : null}</p>
           {previous ? (
             <Link

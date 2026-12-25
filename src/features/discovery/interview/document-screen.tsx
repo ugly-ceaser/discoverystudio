@@ -10,7 +10,13 @@ import { paymentsOn } from "@/lib/env";
 import { getPrice, PRICE_USD } from "@/server/pay/price";
 import type { requireUser } from "@/server/auth";
 import { ApproveDocument } from "./document-parts";
-import { assembleDocument, getSavedDocument, isCurrent, listDocuments } from "./document-queries";
+import {
+  assembleDocument,
+  getSavedDocument,
+  isCurrent,
+  listDocuments,
+  sameDecisions,
+} from "./document-queries";
 import { contentsOf } from "./document";
 import { canMakePdf } from "./document-pdf";
 import { DocumentSheet } from "./document-sheet";
@@ -61,6 +67,7 @@ export async function DocumentScreen({
   if (!show && !now) redirect(interview.state === "review" ? `${home}/review` : home);
 
   const content = show?.content ?? now!.content;
+  const clearer = Boolean(newest && saved && now && sameDecisions(saved.content, now.content));
   const undecided = content.open.some(({ why }) => why === "waiting" || why === "not_prepared");
   const payments = show && paymentsOn() ? await paymentsFor(project.id, show.version) : [];
   const paid = payments.find(({ status }) => status === "paid");
@@ -143,7 +150,10 @@ export async function DocumentScreen({
                 Version {show.version}
               </h2>
               <p className="mt-3 leading-relaxed">
-                You approved this on {longDate(show.approved_at)}. Your project has changed since.
+                You approved this on {longDate(show.approved_at)}.{" "}
+                {now && sameDecisions(show.content, now.content)
+                  ? "We made the document clearer since. What you decided is the same."
+                  : "Your project has changed since."}
               </p>
               {download}
               <ButtonLink
@@ -161,7 +171,11 @@ export async function DocumentScreen({
               <p className="mt-3 leading-relaxed">
                 Read it as a whole. It says exactly what you approved, in one place, for the people
                 who will build it.
-                {newest ? " It changed since you last approved it." : ""}
+                {clearer
+                  ? " It says what you approved before, in a clearer form."
+                  : newest
+                    ? " It changed since you last approved it."
+                    : ""}
               </p>
               {undecided ? (
                 <p className="bg-clay-wash mt-4 rounded-md px-5 py-4 leading-relaxed">

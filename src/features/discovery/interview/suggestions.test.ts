@@ -3,7 +3,10 @@ import { checkSuggestions } from "./suggestions";
 
 vi.mock("server-only", () => ({}));
 
-const lines = [{ id: "a" }, { id: "b" }];
+const lines = [
+  { id: "a", statement: "Bookings close 24 hours before" },
+  { id: "b", statement: "Patients book" },
+];
 const draft = (change = {}) => ({
   section: "testing",
   title: "Trying it out",
@@ -39,6 +42,11 @@ describe("checkSuggestions", () => {
       { statement: "x".repeat(1_001) },
     ])
       expect(check([draft(change)])).toEqual([]);
+  });
+
+  it("drops a figure for a promise that nobody made", () => {
+    expect(check([draft({ statement: "Pages open within 2 seconds." })])).toEqual([]);
+    expect(check([draft({ statement: "Nobody can book in the last 24 hours." })])).toHaveLength(1);
   });
 
   it("never repeats one the client has seen, nor goes past the most for a section", () => {

@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { STEP_COUNT } from "@/features/projects/schema";
 import { checkForm, type FieldErrors } from "@/lib/form";
+import { IdeaPromise } from "./idea-promise";
 import { startProject, type NewProjectResult } from "./actions";
 import { newProjectSchema, type NewProject } from "./schema";
 
@@ -74,6 +75,7 @@ export function NewProjectForm() {
             />
           )}
         </Field>
+        <IdeaPromise className="text-sm leading-relaxed" />
         <div>
           <div className="flex gap-3 text-sm leading-relaxed">
             <input

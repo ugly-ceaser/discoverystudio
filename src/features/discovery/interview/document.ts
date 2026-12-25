@@ -1,6 +1,7 @@
 import { longDate } from "@/lib/date";
 import { PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
-import { categories, findCategory } from "./categories";
+import { buildBlueprint, type Blueprint } from "./blueprint";
+import { findCategory, findItem, leftOutTitle, titleOf } from "./categories";
 import type { LoadedInterview } from "./queries";
 import {
   label,
@@ -56,8 +57,12 @@ export type DocumentSection = {
   undecided?: true;
 };
 export type DocumentContent = {
-  /** 1 had only the client's own topics. 2 follows the master structure. */
-  format: 1 | 2;
+  /**
+   * 1 had only the client's own topics. 2 follows the master structure. 3 is read as the
+   * Product Blueprint, and keeps the master structure for the people who will build it.
+   */
+  format: 1 | 2 | 3;
+  blueprint?: Blueprint;
   name: string;
   building: string;
   company: string | null;
@@ -133,7 +138,7 @@ export function buildDocument(
           return {
             id,
             ref,
-            about: itemTitle(item),
+            about: titleOf(item),
             text: statement,
             asked:
               source === "answer"
@@ -179,13 +184,26 @@ export function buildDocument(
   const open: DocumentContent["open"] = [
     ...topics.flatMap(({ points, unclear, unsure, notDiscussed }) => [
       ...points.map(({ item, statement, evidence }) => ({
-        ...gap(at(item), itemTitle(item), "unclear"),
+        ...gap(at(item), titleOf(item), "unclear"),
         detail: statement,
         quotes: quotes(evidence),
       })),
       ...gaps(unclear, "unclear"),
       ...gaps(unsure, "unsure"),
-      ...gaps(notDiscussed, "not_discussed"),
+      // A detail nobody raised is no gap where its section already says something.
+      ...gaps(
+        notDiscussed.filter(
+          ({ key }) =>
+            findItem(key)?.must !== false ||
+            !(
+              approved.has(place(key).key) ||
+              suggestions.some(
+                ({ section, status }) => section === place(key).key && status === "accepted",
+              )
+            ),
+        ),
+        "not_discussed",
+      ),
     ]),
     ...sections.flatMap((section) => {
       const waiting = suggestions.filter(
@@ -208,7 +226,7 @@ export function buildDocument(
 
   const leftOut = [
     ...interview.skips.map(({ category, reason, kind, quote }) => ({
-      title: findCategory(category)?.title ?? category,
+      title: leftOutTitle(category),
       reason,
       quotes: [{ written: kind === "written", quote, answer: null }],
     })),
@@ -256,15 +274,17 @@ export function buildDocument(
       },
     };
   });
+  const shown = all.filter(({ include }) => include).map(({ section }) => section);
   return {
-    format: 2,
+    format: 3,
+    blueprint: buildBlueprint({ topics: shown, leftOut, open }),
     name: project.name ?? "Your project",
     building: PROJECT_TYPES[project.type as ProjectType] ?? PROJECT_TYPES.not_sure,
     company: project.company || null,
     role: project.client_role || null,
     idea: project.idea,
     understoodAt,
-    topics: all.filter(({ include }) => include).map(({ section }) => section),
+    topics: shown,
     open,
     leftOut,
     answers,
@@ -275,9 +295,6 @@ export function buildDocument(
   };
 }
 
-const itemTitle = (key: string) =>
-  categories.flatMap(({ items }) => items).find((item) => item.key === key)?.title ?? key;
-
 export const openReasons: Record<OpenReason, string> = {
   unclear: "Still unclear",
   unsure: "The client isn’t sure yet",
@@ -285,6 +302,9 @@ export const openReasons: Record<OpenReason, string> = {
   waiting: "We suggested something, and the client hasn’t decided yet",
   not_prepared: "Not worked out yet",
 };
+
+export const documentName = ({ blueprint }: DocumentContent) =>
+  blueprint ? "Product Blueprint" : "Product requirements document";
 
 /** What the front of the document says about the project. */
 export const factsOf = (
@@ -308,7 +328,7 @@ export function sectionsIn({ format, topics, open, leftOut, answers }: DocumentC
     block,
   });
   const all =
-    format === 2
+    format !== 1
       ? topics
       : [
           extra("idea", "The idea", "idea"),
@@ -331,4 +351,10 @@ export type ShownSection = ReturnType<typeof sectionsIn>[number];
 
 /** The parts of the document, in order. The page and the PDF link to them. */
 export const contentsOf = (content: DocumentContent) =>
-  sectionsIn(content).map(({ id, heading, opens }) => ({ id, title: heading, opens }));
+  content.blueprint
+    ? content.blueprint.chapters.map(({ key, number, title }) => ({
+        id: `doc-${key}`,
+        title: `${number} ${title}`,
+        opens: null,
+      }))
+    : sectionsIn(content).map(({ id, heading, opens }) => ({ id, title: heading, opens }));

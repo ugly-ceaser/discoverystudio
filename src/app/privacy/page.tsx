@@ -31,8 +31,22 @@ const sections: TextSection[] = [
     ],
   },
   {
-    title: "Who can see it",
-    text: "Our team can read your project to help you or fix a problem. We can’t change your answers or approve anything for you. These companies also handle some of your information for us, and they may do that outside Nigeria:",
+    title: "Your idea stays yours",
+    text: "Your ideas and documents belong to you. We never sell them, show them to other clients or use them ourselves.",
+  },
+  {
+    title: "What our team can see",
+    items: [
+      "Our team can’t open your idea, answers or documents in our dashboard unless you allow it.",
+      "You can allow it on your project’s page when you need help. It lasts 7 days, you can stop it at any time, and you see when we opened your project.",
+      "Even then, we can’t change your answers or approve anything for you.",
+      "Without it, our team sees only your email address, your project’s name, how far it is, your payments, and how much AI it used.",
+      "Whoever looks after our database could still reach what is stored there. We only do that to fix a fault, or when the law requires it.",
+    ],
+  },
+  {
+    title: "Companies that work for us",
+    text: "These companies handle some of your information for us, and they may do that outside Nigeria:",
     items: [
       "Vercel runs our website.",
       "Supabase stores your information.",

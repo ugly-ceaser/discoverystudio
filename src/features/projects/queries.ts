@@ -9,7 +9,7 @@ import type { createClient } from "@/lib/supabase/server";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 const fields =
-  "id, name, type, company, client_role, steps_done, updated_at, discovery_starts!inner(idea), discovery_sessions(state, bank_version)";
+  "id, name, type, company, client_role, steps_done, updated_at, shared_until, discovery_starts!inner(idea), discovery_sessions(state, bank_version)";
 
 // Row level security limits both queries to the signed-in person's projects.
 

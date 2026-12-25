@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { categories, INTERVIEW_VERSION, LIMITS } from "./categories";
+import { categoriesFor } from "./categories";
+import { linesOf } from "./blueprint";
 import { buildDocument, contentsOf, type DocumentContent } from "./document";
 import type { Interview, ItemState } from "./engine";
 import type { InterviewQuestion } from "./queries";
@@ -7,6 +8,11 @@ import { reviewTopics, type ReviewLine } from "./review";
 import type { Suggestion } from "./suggestions";
 
 vi.mock("server-only", () => ({}));
+
+/** What sessions of version 3 began with, and keep. */
+const LIMITS = { total: 40, category: 5, categories: { functionality: 8 }, clarifications: 2 };
+const INTERVIEW_VERSION = 3;
+const categories = categoriesFor(3);
 
 const project = {
   name: "Clinic",
@@ -86,6 +92,38 @@ describe("buildDocument", () => {
       ["5.2", "Line c"],
     ]);
     expect(at(content, "background")!.title).toBe("Background and problem statement");
+  });
+
+  it("arranges the same lines as a blueprint, whatever is being built", () => {
+    const all = categories.flatMap(({ items }) => items.map(({ key }) => line(key, key, "r1")));
+    const own = [...all, line("d", "goals.problem", "r1")];
+    for (const type of ["web_app", "mobile_app", "website", "not_sure"]) {
+      const content = build(own, {}, {}, type);
+      expect(content.format).toBe(3);
+      expect(
+        linesOf(content.blueprint!)
+          .map(({ id }) => id)
+          .sort(),
+      ).toEqual(own.map(({ id }) => id).sort());
+    }
+  });
+
+  it("does not call a detail missing where its section already says something", () => {
+    const rules = { version: 4, type: "website", limits: LIMITS, asked: [], items: {} };
+    const about = (suggestions: Suggestion[]) => {
+      const interview = { ...rules, skippedCategories: [], notApplicable: [] };
+      return buildDocument(
+        project,
+        { questions: [question(1, "x")], rules: interview, skips: [] },
+        reviewTopics(interview, [line("a", "definition.overview", "r1")]),
+        "2026-12-24T00:00:00Z",
+        { suggestions },
+      ).open.map(({ about }) => about);
+    };
+    expect(about([])).toContain("What it covers");
+    expect(about([suggestion("s", "scope")])).not.toContain("What it covers");
+    // What we must know stays open.
+    expect(about([])).toContain("The main things it does");
   });
 
   it("loses no line, whatever it is about and whatever is being built", () => {

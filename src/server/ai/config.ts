@@ -27,7 +27,7 @@ export const AI = {
   maxOutputTokens: 4_000,
   /**
    * The most AI use one project can make, input and output together. A full interview
-   * of 40 questions is expected to use about 280,000. The most this can cost with Luna is $0.25.
+   * of 20 questions is expected to use about 150,000. The most this can cost with Luna is $0.25.
    */
   projectTokenBudget: 500_000,
 } as const;

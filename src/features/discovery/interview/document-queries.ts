@@ -74,6 +74,10 @@ const decided = ({ topics, open }: DocumentContent) =>
     open.filter(({ why }) => why === "waiting" || why === "not_prepared").length,
   ]);
 
+/** Whether only our layout changed since a version was approved, and no decision. */
+export const sameDecisions = (saved: DocumentContent, now: DocumentContent) =>
+  decided(saved) === decided(now);
+
 /** Whether a saved version still says what the project says now. */
 export const isCurrent = (
   saved: { approval_id: string },

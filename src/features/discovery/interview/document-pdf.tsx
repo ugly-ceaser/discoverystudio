@@ -1,19 +1,10 @@
 import "server-only";
 
-import {
-  Document,
-  Link,
-  Page,
-  Path,
-  renderToBuffer,
-  StyleSheet,
-  Svg,
-  Text,
-  View,
-} from "@react-pdf/renderer";
+import { Document, Link, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { Children, isValidElement, type ReactNode } from "react";
 import { longDate } from "@/lib/date";
-import { canPrint, fontFor, plainEmoji } from "@/server/pdf/fonts";
+import { canPrint } from "@/server/pdf/fonts";
+import { BlueprintPdf, type Pages } from "./blueprint-pdf";
 import {
   contentsOf,
   factsOf,
@@ -22,18 +13,12 @@ import {
   type DocumentContent,
   type DocumentSection,
 } from "./document";
+import { about, color, Facts, Logo, LONG, Title, Words } from "./pdf-parts";
 
-/** The approved PRD as a branded PDF. The same version always gives the same words. */
-
-const color = {
-  pine: "#0f3d3e",
-  ink: "#17211f",
-  muted: "#53625f",
-  rule: "#cbd8d5",
-  highlight: "#ffd23f",
-  clay: "#a8482c",
-  white: "#ffffff",
-};
+/**
+ * An approved document as a branded PDF. The same version always gives the same words.
+ * Versions approved before the Product Blueprint keep the form in which they were approved.
+ */
 
 const css = StyleSheet.create({
   cover: { backgroundColor: color.pine, color: color.white, padding: 56, fontSize: 11 },
@@ -73,13 +58,6 @@ const css = StyleSheet.create({
   },
 });
 
-type Style = ReturnType<typeof StyleSheet.create>[string];
-
-/** Text that a person wrote. It picks a font that can write all of it. */
-const Words = ({ children, style = {} }: { style?: Style; children: string }) => (
-  <Text style={[{ fontFamily: fontFor(children) }, style]}>{plainEmoji(children)}</Text>
-);
-
 type Quotes = DocumentContent["open"][number]["quotes"];
 const Source = ({ quotes, linked = true }: { quotes: Quotes; linked?: boolean }) =>
   quotes.map(({ written, quote, answer }, index) => (
@@ -97,9 +75,6 @@ const Source = ({ quotes, linked = true }: { quotes: Quotes; linked?: boolean })
       ) : null}
     </Text>
   ));
-
-/** Entries with more letters than this may be split over two pages. */
-const LONG = 1_200;
 
 /** One entry. It stays on one page, unless it is too long for that. */
 const Row = ({ size, children, id }: { size: number; children: ReactNode; id?: string }) => (
@@ -266,48 +241,19 @@ const LineRow = ({ line, size }: { line: DocumentSection["lines"][number]; size:
 function PdfDocument({ content, version, approvedAt }: Input) {
   const { name } = content;
   return (
-    <Document
-      title={`${name}: product requirements document`}
-      author="Discovery Studio"
-      creator="Discovery Studio"
-      producer="Discovery Studio"
-      language="en"
-      creationDate={new Date(approvedAt)}
-      modificationDate={new Date(approvedAt)}
-      pageMode="useOutlines"
-    >
+    <Document {...about(`${name}: product requirements document`, approvedAt)}>
       <Page size="A4" style={[css.cover, { fontFamily: "Brand" }]}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-          <Svg viewBox="0 0 64 64" style={{ width: 30, height: 30 }}>
-            <Path fill={color.white} d="M8 4h24a24 24 0 0 1 0 48L20 62V52H8z" />
-            <Path fill={color.highlight} d="M19 23h23v10H19z" />
-          </Svg>
-          <Text style={{ fontSize: 17, fontWeight: 700 }}>discovery studio</Text>
-        </View>
+        <Logo />
         <View style={{ flexGrow: 1, justifyContent: "center" }}>
           <Text style={{ fontSize: 13, fontWeight: 700 }}>Product requirements document</Text>
-          <Words
-            style={{
-              fontSize: name.length > 40 ? 30 : 46,
-              fontWeight: 700,
-              lineHeight: 1.1,
-              marginTop: 10,
-            }}
-          >
-            {name}
-          </Words>
+          <Title>{name}</Title>
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24 }}>
-          {[
+        <Facts
+          facts={[
             ...factsOf(content, version),
             { label: "Approved by the client", value: longDate(approvedAt) },
-          ].map(({ label, value }) => (
-            <View key={label} style={{ width: 140 }}>
-              <Text style={{ fontSize: 9 }}>{label}</Text>
-              <Words style={{ fontWeight: 700, marginTop: 2 }}>{value}</Words>
-            </View>
-          ))}
-        </View>
+          ]}
+        />
       </Page>
 
       <Page size="A4" style={[css.page, { fontFamily: "Brand" }]}>
@@ -363,12 +309,19 @@ type Input = { content: DocumentContent; version: number; approvedAt: string };
 /** False when it has letters that our fonts cannot write, such as Arabic or Chinese. */
 export const canMakePdf = (content: DocumentContent) => canPrint(JSON.stringify(content));
 
-export const makePdf = (input: Input) => {
+export async function makePdf(input: Input) {
   if (!canMakePdf(input.content)) throw new Error("The fonts cannot write this document");
-  return renderToBuffer(<PdfDocument {...input} />);
-};
+  const { blueprint } = input.content;
+  if (!blueprint) return renderToBuffer(<PdfDocument {...input} />);
+  // The first pass finds the page of each chapter, and the second one prints it.
+  const draw = (known: Pages, pages: Pages) =>
+    renderToBuffer(<BlueprintPdf {...input} blueprint={blueprint} known={known} pages={pages} />);
+  const found: Pages = new Map();
+  await draw(new Map(), found);
+  return draw(found, new Map());
+}
 
-/** "lagos-smile-bookings-prd-v1.pdf" */
+/** "lagos-smile-bookings-blueprint-v1.pdf" */
 export function pdfName({ content, version }: Pick<Input, "content" | "version">) {
   const name = content.name
     .normalize("NFKD")
@@ -377,5 +330,5 @@ export function pdfName({ content, version }: Pick<Input, "content" | "version">
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60);
-  return `${name || "product"}-prd-v${version}.pdf`;
+  return `${name || "product"}-${content.blueprint ? "blueprint" : "prd"}-v${version}.pdf`;
 }

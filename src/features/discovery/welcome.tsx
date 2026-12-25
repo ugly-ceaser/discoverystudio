@@ -5,11 +5,11 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { DawnCanvas } from "@/features/landing/dawn-canvas";
 import { cn } from "@/lib/utils";
 import { stageArt } from "./interview/art";
-import { stages } from "./interview/categories";
+import { parts } from "./interview/categories";
 
 const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
 
-const groups = stages.map((stage, index) => ({ ...stage, Art: stageArt[index]! }));
+const groups = parts.map((part, index) => ({ ...part, Art: stageArt[index]! }));
 
 /** Opens a private link. New clients also see what discovery covers. `fields` are the hidden inputs `action` needs. */
 export function DiscoveryWelcome({
@@ -65,36 +65,26 @@ export function DiscoveryWelcome({
               <h2 className="max-w-3xl text-4xl leading-tight sm:text-5xl">
                 What we’ll cover, and what we hope to find
               </h2>
-              {groups.map((group) => (
-                <section
-                  key={group.title}
-                  className="border-pine mt-14 border-t-2 pt-6 sm:mt-20 lg:grid lg:grid-cols-[1fr_2.6fr] lg:gap-12"
-                >
-                  <div className="flex items-center gap-5 lg:sticky lg:top-8 lg:block lg:self-start">
-                    <group.Art className="size-20 shrink-0 lg:size-36" />
-                    <h3 className="text-2xl lg:mt-5">{group.title}</h3>
-                  </div>
-                  <ul className="divide-pine/20 mt-8 divide-y lg:mt-0">
-                    {group.categories.map((topic) => (
-                      <li
-                        key={topic.key}
-                        className="grid gap-x-10 gap-y-3 py-8 first:pt-2 last:pb-0 sm:grid-cols-2 lg:first:pt-0"
-                      >
-                        <div>
-                          <h4 className="text-2xl leading-snug font-bold tracking-tight text-balance">
-                            {topic.title}
-                          </h4>
-                          <p className="mt-1">{topic.asks}</p>
-                        </div>
-                        <p className="text-lg leading-relaxed">
-                          <strong className="block text-base">What we hope to find</strong>
-                          {topic.find}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <p className="mt-5 max-w-xl text-lg leading-relaxed">
+                Four short parts, about 15 minutes in all. Every question follows from what you’ve
+                told us.
+              </p>
+              <ol className="mt-14 grid gap-x-12 gap-y-14 sm:mt-20 md:grid-cols-2">
+                {groups.map(({ key, stage, title, asks, find, Art }) => (
+                  <li key={key} className="border-pine flex items-start gap-6 border-t-2 pt-6">
+                    <Art className="size-20 shrink-0 lg:size-28" />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{stage}</p>
+                      <h3 className="mt-1 text-2xl leading-snug sm:text-3xl">{title}</h3>
+                      <p className="mt-3 text-lg leading-relaxed">{asks}</p>
+                      <p className="mt-3 leading-relaxed">
+                        <strong className="block">What we hope to find</strong>
+                        {find}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </section>
 
             <section className="daylight">

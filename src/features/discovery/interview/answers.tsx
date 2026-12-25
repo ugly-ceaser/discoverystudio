@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { categories } from "./categories";
+import { findCategory } from "./categories";
 import type { ResponseKind } from "./engine";
 import type { InterviewQuestion } from "./queries";
 
@@ -22,9 +22,9 @@ export function InterviewAnswers({
   if (done.length === 0) return null;
   return (
     <Panel title="Your answers" description="Change anything that isn’t right.">
-      {categories.map(({ key, title }) => {
-        const mine = done.filter(({ category }) => category === key);
-        return mine.length === 0 ? null : (
+      {[...Map.groupBy(done, ({ category }) => category)].map(([key, mine]) => {
+        const title = findCategory(key)?.title;
+        return (
           <section key={key} className="mt-8 first-of-type:mt-2">
             <h3 className="text-xl">{title}</h3>
             <ul className="divide-rule divide-y">

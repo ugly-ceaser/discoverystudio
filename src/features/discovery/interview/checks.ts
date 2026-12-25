@@ -1,5 +1,11 @@
-import { categories, findCategory } from "./categories";
-import type { Interview, ItemState, ResponseKind, Target } from "./engine";
+import { skippable } from "./categories";
+import {
+  NEEDS_MORE,
+  type Interview,
+  type ItemState,
+  type ResponseKind,
+  type Target,
+} from "./engine";
 import type { Draft, Reading } from "./prompts";
 
 /** Everything AI returns goes through here. Nothing in this file trusts it. */
@@ -31,6 +37,28 @@ export function findQuote(text: string, quote: string): string | null {
     .replace(/\s+/g, "\\s+");
   const edge = "[\\p{L}\\p{N}]";
   return text.match(new RegExp(`(?<!${edge})${pattern}(?!${edge})`, "iu"))?.[0] ?? null;
+}
+
+/** What a question comes from, as it is saved with the question. */
+export type Basis = {
+  kind: "name" | "company" | "idea" | "written" | "chosen";
+  response?: string;
+  quote: string;
+};
+export type About = { name: string; company: string; idea: string };
+
+/** The client's words behind a question, or null when they never said them. */
+export function basisIn(
+  { from, quote }: Draft["based_on"],
+  about: About,
+  said: Map<number, Said>,
+): Basis | null {
+  if (from > 0) return evidenceIn(said.get(from), quote);
+  const words = findQuote(about.idea, quote);
+  if (words) return { kind: "idea", quote: words };
+  const same = (text: string) => text && text.toLowerCase() === quote.trim().toLowerCase();
+  if (same(about.name)) return { kind: "name", quote: about.name };
+  return same(about.company) ? { kind: "company", quote: about.company } : null;
 }
 
 function evidenceIn(said: Said | undefined, quote: string): Evidence | null {
@@ -102,6 +130,7 @@ export function learn(
   }
 
   const skips: Skip[] = [];
+  const mayLeaveOut = skippable(interview.version).map(({ key }) => key);
   for (const { category, reason, quote } of reading.skips) {
     const proof = evidenceIn(now, quote);
     const text = reason.trim();
@@ -109,11 +138,13 @@ export function learn(
       proof &&
       text &&
       text.length <= 300 &&
-      findCategory(category)?.canSkip &&
+      mayLeaveOut.includes(category) &&
       !neverSkip.includes(category) &&
       !interview.skippedCategories.includes(category) &&
       !interview.notApplicable.includes(category) &&
-      !interview.asked.some((question) => question.category === category) &&
+      !interview.asked.some(
+        (question) => question.category === category || question.item === category,
+      ) &&
       !skips.some((skip) => skip.category === category)
     )
       skips.push({ category, reason: text, kind: proof.kind, quote: proof.quote });
@@ -144,8 +175,23 @@ export function toQuestion(draft: Draft) {
   };
 }
 
+/** Words from forms and specifications. Nobody talks to a business owner like this. */
+const STIFF =
+  /\b(kindly|please (specify|elaborate|provide|describe|indicate)|elaborate on|functionalit(y|ies)|(functional|business) requirements?|further clarification|utili[sz]e)\b/i;
+/** Terms a client should not have to know, unless they used them first. */
+const JARGON =
+  /\b(api|database|back-?end|front-?end|authenticat\w*|authoris\w*|authoriz\w*|integrations?|mvp|kpis?|stakeholders?|personas?|user (flow|journey|stor)\w*|information architecture|wireframes?|ux|ui|cms|crm|acceptance criteria|use cases?|workflows?|modules?|scalab\w*)\b/gi;
+
+const opening = (text: string) => plain(text).split(" ").slice(0, 3).join(" ");
+
 /** Why a draft cannot be shown, as far as code can tell. Empty when it is fine so far. */
-export function draftProblems(draft: Draft, target: Target, earlier: string[]): string[] {
+export function draftProblems(
+  draft: Draft,
+  target: Target,
+  earlier: string[],
+  /** Everything the client gave us, and what they know the last question began with. */
+  client: { about: About; said: Map<number, Said>; state?: ItemState; last?: string },
+): string[] {
   const { text, why, suggestions, details } = toQuestion(draft);
   const problems: string[] = [];
   if (draft.item !== target.item) problems.push("wrong_item");
@@ -163,11 +209,22 @@ export function draftProblems(draft: Draft, target: Target, earlier: string[]): 
     new Set(labels).size !== labels.length
   )
     problems.push("bad_options");
-  if (/https?:|www\.|[<>]/i.test([text, why, ...suggestions, ...details].join(" ")))
-    problems.push("unsafe_text");
+  const shown = [text, why, ...suggestions, ...details].join(" ");
+  if (/https?:|www\.|[<>]/i.test(shown)) problems.push("unsafe_text");
+  const theirs = [
+    ...Object.values(client.about),
+    ...[...client.said.values()].flatMap((one) => [one.text, ...one.chosen]),
+  ]
+    .join(" ")
+    .toLowerCase();
+  if (STIFF.test(shown)) problems.push("stiff_wording");
+  if ((shown.match(JARGON) ?? []).some((term) => !theirs.includes(term.toLowerCase())))
+    problems.push("jargon");
+  if (client.last && opening(client.last) === opening(text)) problems.push("same_opening");
+  const basis = basisIn(draft.based_on, client.about, client.said);
+  // A follow-up has to follow from something they answered.
+  const followsUp = target.clarification && NEEDS_MORE.includes(client.state ?? "open");
+  if (!basis || (followsUp && !basis.response)) problems.push("not_grounded");
   if (earlier.some((other) => plain(other) === plain(text))) problems.push("repeated_wording");
   return problems;
 }
-
-export const titleOf = (item: string) =>
-  categories.flatMap(({ items }) => items).find(({ key }) => key === item)?.title ?? item;
