@@ -76,7 +76,6 @@ describe("askAi", () => {
       latencyMs: expect.any(Number),
       usage: { input: 20, cached: 5, output: 7 },
       error: undefined,
-      costUsd: expect.closeTo((15 * 0.1 + 5 * 0.01 + 7 * 0.5) / 1_000_000, 12),
     });
     const body = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
     expect(body).toMatchObject({ model: AI.models.luna, store: false, input: SECRET_WORDS });
@@ -197,7 +196,7 @@ describe("askAi", () => {
     });
     expect(ledger.settle).toHaveBeenCalledExactlyOnceWith(
       "call",
-      expect.objectContaining({ outcome: "timeout", usage: null, costUsd: undefined }),
+      expect.objectContaining({ outcome: "timeout", usage: null }),
     );
   });
 });

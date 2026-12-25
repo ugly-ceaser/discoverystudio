@@ -12,7 +12,9 @@ vi.mock("@/server/ai/ask", () => ({ askAi: mocks.ask }));
 vi.mock("@/server/ai/ledger", () => ({ ledger: { refuse: mocks.refuse } }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    rpc: mocks.rpc,
+    // What is recorded about a turn is tested in trace.test.ts.
+    rpc: (name: string, input: unknown) =>
+      name === "record_ai_trace" ? { error: null } : mocks.rpc(name, input),
     from: (table: string) => {
       const result =
         table === "projects"

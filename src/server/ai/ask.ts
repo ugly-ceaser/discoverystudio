@@ -7,6 +7,7 @@ import { openAiKey } from "@/lib/env";
 import { log } from "@/lib/log";
 import { AI } from "./config";
 import { ledger as database, type Ledger, type Outcome, type Usage } from "./ledger";
+import { here } from "./trace";
 
 export type AiRequest<T extends z.ZodType> = {
   project: string;
@@ -90,6 +91,9 @@ export async function askAi<T extends z.ZodType>(
         tokens: inputBytes + AI.maxOutputTokens,
         budget: AI.projectTokenBudget,
         response: request.response,
+        attempt,
+        reasoning: AI.reasoning,
+        ...here(),
       });
       if (!id) return fail(attempt === 1 ? "budget" : reason);
       attempts = attempt;
@@ -109,7 +113,6 @@ export async function askAi<T extends z.ZodType>(
           latencyMs: latency,
           usage: result.usage,
           error: result.error,
-          costUsd: costOf(model, result.usage),
         });
       } catch (error) {
         // The reservation still counts, so the budget stays safe.
@@ -124,15 +127,6 @@ export async function askAi<T extends z.ZodType>(
     log.error("ai.ask", { error, purpose });
     return fail("failed");
   }
-}
-
-function costOf(model: string, usage: Usage | null) {
-  const price = AI.prices[model];
-  if (!price || !usage) return undefined;
-  const fresh = usage.input - usage.cached;
-  return (
-    (fresh * price.input + usage.cached * price.cached + usage.output * price.output) / 1_000_000
-  );
 }
 
 function createClient() {

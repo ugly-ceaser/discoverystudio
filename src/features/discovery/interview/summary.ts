@@ -6,6 +6,7 @@ import type { getProject } from "@/features/projects/queries";
 import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi } from "@/server/ai/ask";
+import { fellBack, step, traced } from "@/server/ai/trace";
 import type { Discovery } from "../queries";
 import { topicGroups } from "../topics";
 import { PROMPT_VERSION, summaryInstructions, summarySchema } from "./prompts";
@@ -136,17 +137,26 @@ async function writtenSummary(project: Project, topics: SummaryTopic[], input: s
     if (saved.data?.basis === basis) return saved.data.content as unknown as Summary;
     if ((calls.count ?? 0) >= MAX_SUMMARIES) return null;
 
-    const result = await askAi({
-      project: project.id,
-      purpose: "write_summary",
-      promptVersion: PROMPT_VERSION,
-      instructions: summaryInstructions,
-      schema: summarySchema,
-      input,
-      maxAttempts: 1,
+    const summary = await traced({ project: project.id, kind: "summary" }, async () => {
+      const result = await askAi({
+        project: project.id,
+        purpose: "write_summary",
+        promptVersion: PROMPT_VERSION,
+        instructions: summaryInstructions,
+        schema: summarySchema,
+        input,
+        maxAttempts: 1,
+      });
+      const checked = await step("OUTPUT_VALIDATION", (note) => {
+        const kept = result.ok
+          ? checkSummary(result.data, topics, `${project.name} ${project.idea}`)
+          : null;
+        note({ topics: topics.length }, !kept);
+        return kept;
+      });
+      if (!checked) fellBack();
+      return checked;
     });
-    const summary =
-      result.ok && checkSummary(result.data, topics, `${project.name} ${project.idea}`);
     if (!summary) return null;
     const { error: failed } = await admin.from("project_summaries").upsert({
       project_id: project.id,

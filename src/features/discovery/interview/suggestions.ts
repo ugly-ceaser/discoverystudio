@@ -4,6 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { getProject } from "@/features/projects/queries";
 import { askAi } from "@/server/ai/ask";
+import { fellBack, step, traced } from "@/server/ai/trace";
 import { titleOf } from "./categories";
 import { master, sectionsFor, suggestionParts, type PartKey } from "./master";
 import {
@@ -113,7 +114,10 @@ export function checkSuggestions(
 const approvedLines = (topics: ReviewTopic[]) => topics.flatMap(({ lines }) => lines);
 
 /** Writes the groups that are missing. "failed" when AI could not write all of them. */
-export async function prepareSuggestions(
+export const prepareSuggestions = (...about: Parameters<typeof prepare>) =>
+  traced({ project: about[0].id, kind: "suggestions" }, () => prepare(...about));
+
+async function prepare(
   project: Project,
   user: string,
   interview: LoadedInterview,
@@ -172,13 +176,22 @@ export async function prepareSuggestions(
           already: mine.map(({ section, title, status }) => ({ section, title, status })),
         }),
       });
-      if (!result.ok) return "failed";
+      if (!result.ok) {
+        fellBack();
+        return "failed";
+      }
+      const kept = await step("OUTPUT_VALIDATION", (note) => {
+        const { suggestions } = result.data;
+        const accepted = checkSuggestions(suggestions, part, type, lines, mine);
+        note({ part, proposed: suggestions.length, kept: accepted.length });
+        return accepted;
+      });
       const { data, error } = await admin.rpc("save_suggestions", {
         p_project: project.id,
         p_user: user,
         p_approval: approval.id,
         p_part: part,
-        p_items: checkSuggestions(result.data.suggestions, part, type, lines, mine),
+        p_items: kept,
       });
       if (error) throw new Error(`Could not save the suggestions: ${error.message}`);
       return data as "ok" | "stale";

@@ -3,6 +3,7 @@ import "server-only";
 import type { getProject } from "@/features/projects/queries";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi } from "@/server/ai/ask";
+import { step, traced } from "@/server/ai/trace";
 import { findCategory, titleOf } from "./categories";
 import { explainInstructions, explainSchema, PROMPT_VERSION } from "./prompts";
 import type { InterviewQuestion } from "./queries";
@@ -17,7 +18,10 @@ const MAX_EXPLANATIONS = 40;
  * Answers something the client asks about a question. It is help, not an answer: nothing
  * is saved, no question is used up and nothing here can become a requirement.
  */
-export async function explainQuestion(
+export const explainQuestion = (...about: Parameters<typeof answer>) =>
+  traced({ project: about[0].id, kind: "explain" }, () => answer(...about));
+
+async function answer(
   project: Project,
   question: InterviewQuestion,
   { ask, earlier }: Pick<ExplainInput, "ask" | "earlier">,
@@ -49,9 +53,9 @@ export async function explainQuestion(
       client_asks: ask,
     }),
   });
-  const answer = result.ok ? result.data.answer.trim() : "";
+  const text = result.ok ? result.data.answer.trim() : "";
   // Shown as plain text, but a link would still look like ours.
-  if (!answer || answer.length > 1_000 || /https?:|www\./i.test(answer))
-    return { status: "failed" };
-  return { status: "ok", answer };
+  const usable = text !== "" && text.length <= 1_000 && !/https?:|www\./i.test(text);
+  await step("OUTPUT_VALIDATION", (note) => note({ question: question.id }, !usable));
+  return usable ? { status: "ok", answer: text } : { status: "failed" };
 }
