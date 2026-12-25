@@ -27,6 +27,17 @@ export async function getVisit(): Promise<Visit> {
   return { kind: seen ? "returning" : "new" };
 }
 
+/** What the menu of a public page needs. Null when nobody is signed in. */
+export async function getMember() {
+  try {
+    const user = await currentUser();
+    return user && { admin: user.admin };
+  } catch (error) {
+    log.error("visit.read", { error });
+    return null;
+  }
+}
+
 export const isReturning = async () => (await cookies()).has(SEEN);
 
 /** Says only that someone signed in here, never who. Browsers are often shared. */

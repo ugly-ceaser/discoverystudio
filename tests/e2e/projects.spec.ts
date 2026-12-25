@@ -49,6 +49,8 @@ test("a client leaves halfway and carries on from another device", async ({ page
   await phone.getByLabel("Your role").fill("Founder");
   await phone.getByRole("button", next).click();
   await expect(phone.getByRole("heading", { name: "Ready for your first question" })).toBeVisible();
+  // The title can arrive just after the page.
+  await expect(phone).toHaveTitle(/./);
   expect((await new AxeBuilder({ page: phone }).analyze()).violations).toEqual([]);
   await phone.getByRole("link", { name: "Project details" }).click();
   await expect(phone.getByText("Founder")).toBeVisible();
@@ -266,4 +268,20 @@ test("only our own schedule can start the clean-up", async ({ request }) => {
   const response = await request.get("/api/cleanup", { headers: right });
   expect(response.status()).toBe(200);
   expect(await response.json()).toMatchObject({ failed: 0 });
+});
+
+test("the policy pages lead back to the projects of whoever is signed in", async ({ page }) => {
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await page.goto("/privacy");
+  await expect(menu.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Your projects" })).toHaveCount(0);
+  await openProject(page, newEmail(), "Online booking for my clinic");
+  for (const path of ["/privacy", "/refunds", "/consent", "/contact"]) {
+    await page.goto(path);
+    await expect(menu.getByRole("link", { name: "Your projects" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Admin" })).toHaveCount(0);
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await menu.getByRole("link", { name: "Your projects" }).click();
+  await expect(page.getByText("Online booking for my clinic")).toBeVisible();
 });
