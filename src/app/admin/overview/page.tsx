@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
-import { AiTable, dollars, naira, number, textLink } from "@/features/admin/parts";
+import { AiTable, naira, number, textLink } from "@/features/admin/parts";
 import { getOverview, type Problem } from "@/features/admin/queries";
 import { exactTime } from "@/lib/date";
+import { dollars } from "@/lib/money";
 import { requireAdmin } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Overview" };

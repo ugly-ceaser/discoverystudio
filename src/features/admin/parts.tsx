@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
 import { PROJECT_TYPES, type ProjectType } from "@/features/projects/schema";
 import { exactTime } from "@/lib/date";
+import { dollars } from "@/lib/money";
 import {
   PAGE_SIZE,
   STAGES,
@@ -18,8 +19,6 @@ import {
 
 const whole = new Intl.NumberFormat("en-GB");
 export const number = (value: number) => whole.format(value);
-export const dollars = (cents: number) =>
-  `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 export const naira = (kobo: number) => `₦${whole.format(kobo / 100)}`;
 /** AI costs fractions of a cent, so two digits would often say nothing. */
 export const aiCost = (usd: number) =>
@@ -253,10 +252,15 @@ const actionText: Record<string, string> = {
   resend_document: "Emailed the PDF again",
   open_project: "Read the project",
 };
+function whatHappened({ action, detail }: AdminAction) {
+  if (action !== "set_price") return actionText[action] ?? action;
+  const { from, to } = detail as { from: number; to: number };
+  return `Changed the price from ${dollars(from)} to ${dollars(to)}`;
+}
 
 export const actionColumns: Column<AdminAction>[] = [
   { key: "when", header: "When", cell: ({ created_at }) => exactTime(created_at) },
   { key: "who", header: "Who", cell: ({ admin_email }) => admin_email },
-  { key: "what", header: "What", cell: ({ action }) => actionText[action] ?? action },
+  { key: "what", header: "What", cell: whatHappened },
   { key: "why", header: "Reason", cell: ({ reason }) => reason ?? "–" },
 ];

@@ -8,13 +8,19 @@ import { DawnCanvas } from "@/features/landing/dawn-canvas";
 import { EvidenceDemo } from "@/features/landing/evidence-demo";
 import { projectPath } from "@/features/projects/queries";
 import { StartForm } from "@/features/start/start-form";
+import { dollars } from "@/lib/money";
+import { getUsdCents } from "@/server/pay/price";
 import { getVisit } from "@/server/visit";
 
-export const metadata: Metadata = {
-  title: { absolute: "Discovery Studio: get the product in your head clearly written down" },
-  description:
-    "Answer simple questions, approve each requirement, and get your Product Blueprint by email. $8 per document.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const price = await getUsdCents();
+  return {
+    title: { absolute: "Discovery Studio: get the product in your head clearly written down" },
+    description: `Answer simple questions, approve each requirement, and get your Product Blueprint by email.${
+      price === null ? "" : ` ${dollars(price)} per document.`
+    }`,
+  };
+}
 
 const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-10";
 
@@ -44,7 +50,8 @@ function nextStep(project: { name: string | null; steps_done: number; discovery:
 }
 
 export default async function HomePage() {
-  const visit = await getVisit();
+  const [visit, cents] = await Promise.all([getVisit(), getUsdCents()]);
+  const price = cents === null ? null : dollars(cents);
   const link = headerLinks[visit.kind];
   const project = visit.kind === "active" ? visit.project : null;
   const next = project && nextStep(project);
@@ -92,7 +99,13 @@ export default async function HomePage() {
                     The product in your head, <span className="lg:block">clearly written down</span>
                   </h1>
                   <p className="mt-6 text-[1.75rem] leading-tight font-bold tracking-[-0.02em] sm:text-[clamp(1.75rem,4.8svh,2.75rem)]">
-                    Your Product Blueprint for <span className="text-highlight">$8</span>
+                    Your Product Blueprint
+                    {price ? (
+                      <>
+                        {" "}
+                        for <span className="text-highlight">{price}</span>
+                      </>
+                    ) : null}
                   </p>
                   <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-balance sm:max-w-none">
                     <span className="sm:block">
@@ -119,10 +132,23 @@ export default async function HomePage() {
             className={`${wrap} grid gap-10 py-20 sm:py-32 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-20`}
           >
             <h2 className="text-4xl leading-tight sm:text-5xl">
-              <span className="focus-on-scroll block text-[clamp(9rem,28vw,21rem)] leading-[0.8] tracking-[-0.07em]">
-                $8
-              </span>
-              <span className="mt-8 block">for each Product Blueprint</span>
+              {price ? (
+                <>
+                  <span
+                    className={`focus-on-scroll block leading-[0.8] tracking-[-0.07em] ${
+                      // A longer price has to fit beside the steps too.
+                      price.length > 2
+                        ? "text-[clamp(5rem,15vw,11rem)]"
+                        : "text-[clamp(9rem,28vw,21rem)]"
+                    }`}
+                  >
+                    {price}
+                  </span>
+                  <span className="mt-8 block">for each Product Blueprint</span>
+                </>
+              ) : (
+                "How it works"
+              )}
             </h2>
             <div>
               <ol className="list-decimal space-y-7 pl-8 text-2xl leading-snug font-bold tracking-tight">

@@ -1,5 +1,7 @@
 import { AnswerArt, CheckedPageArt, LetterArt } from "@/components/brand/art";
 import { ButtonLink } from "@/components/ui/button";
+import { dollars } from "@/lib/money";
+import { getUsdCents } from "@/server/pay/price";
 
 const steps = [
   {
@@ -22,7 +24,8 @@ const steps = [
 ];
 
 /** For people who reach sign-in before they know what the app does. */
-export function AppIntro() {
+export async function AppIntro() {
+  const price = await getUsdCents();
   return (
     <section className="daylight">
       <div className="mx-auto w-full max-w-6xl px-5 pt-20 pb-20 sm:px-10 sm:pt-28 sm:pb-28">
@@ -43,7 +46,11 @@ export function AppIntro() {
             Start with your idea
           </ButtonLink>
           <p className="text-lg leading-relaxed">
-            <strong className="block text-2xl tracking-tight">$8 for each Product Blueprint</strong>
+            {price === null ? null : (
+              <strong className="block text-2xl tracking-tight">
+                {dollars(price)} for each Product Blueprint
+              </strong>
+            )}
             You pay after you’ve approved your requirements.
           </p>
         </div>

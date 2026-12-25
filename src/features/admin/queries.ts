@@ -187,6 +187,18 @@ export async function listActions(query: ListQuery) {
   );
 }
 
+/** Every time the price changed, newest first. */
+export async function listPriceChanges() {
+  const { data, error } = await createAdminClient()
+    .from("admin_actions")
+    .select("*")
+    .eq("action", "set_price")
+    .order("created_at", { ascending: false })
+    .limit(PAGE_SIZE);
+  if (error) throw new Error(`Could not load the price changes: ${error.message}`);
+  return data;
+}
+
 export type AiUse = {
   purpose: string;
   calls: number;
