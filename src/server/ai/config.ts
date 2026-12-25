@@ -2,14 +2,6 @@
 export const AI = {
   /** Luna does the everyday work. Choose Terra only where Luna is not good enough. */
   models: { luna: "gpt-6-luna", terra: "gpt-6.1-terra" },
-  /**
-   * US dollars for a million tokens, standard rate, checked 2026-12-23. Used for the
-   * estimate in the call log. Without a price, the log has no estimate.
-   */
-  prices: {
-    "gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
-    "gpt-6.1-terra": { input: 1, cached: 0.05, output: 5 },
-  } as Record<string, { input: number; cached: number; output: number }>,
   reasoning: "low",
   /** For the whole request, including the retry. */
   deadlineMs: 15_000,

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi } from "@/server/ai/ask";
+import { step, traced } from "@/server/ai/trace";
 import { categoriesFor } from "./categories";
 import type { Finding } from "./checks";
 import { NEEDS_MORE, openPoints, type Interview } from "./engine";
@@ -157,7 +158,11 @@ async function findConflicts(project: string, lines: ReviewLine[]) {
       })),
     }),
   });
-  return result.ok ? toConflicts(result.data.conflicts, lines) : [];
+  return step("CONTRADICTION_DETECTION", (note) => {
+    const kept = result.ok ? toConflicts(result.data.conflicts, lines) : [];
+    note({ lines: lines.length, checked: result.ok, kept: kept.length });
+    return kept;
+  });
 }
 
 function check(
@@ -172,7 +177,10 @@ function check(
  * Gets the review ready: reads the answers that were missed, uses the client's own
  * words for those AI cannot read, and compares all lines once. Safe to run again.
  */
-export async function prepareReview(project: string, user: string, interview: LoadedInterview) {
+export const prepareReview = (...about: Parameters<typeof prepare>) =>
+  traced({ project: about[0], kind: "prepare_review" }, () => prepare(...about));
+
+async function prepare(project: string, user: string, interview: LoadedInterview) {
   const admin = createAdminClient();
   const missed = missedAnswers(interview, await getLines(project));
   if (missed.length > 0) {

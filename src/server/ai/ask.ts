@@ -6,7 +6,8 @@ import type { z } from "zod";
 import { openAiKey } from "@/lib/env";
 import { log } from "@/lib/log";
 import { AI } from "./config";
-import { ledger as database, type Ledger, type Outcome, type Usage } from "./ledger";
+import { labSettings, ledger as database, type Ledger, type Outcome, type Usage } from "./ledger";
+import { here } from "./trace";
 
 export type AiRequest<T extends z.ZodType> = {
   project: string;
@@ -52,7 +53,9 @@ export async function askAi<T extends z.ZodType>(
   deps: { client?: OpenAI; ledger?: Ledger } = {},
 ): Promise<AiResult<z.infer<T>>> {
   const { project, purpose, promptVersion } = request;
-  const model = AI.models[request.model ?? "luna"];
+  const kind = request.model ?? "luna";
+  const lab = labSettings();
+  const model = lab?.models?.[kind] ?? AI.models[kind];
   const ledger = deps.ledger ?? database;
   const started = performance.now();
   const deadline = Math.min(
@@ -64,7 +67,7 @@ export async function askAi<T extends z.ZodType>(
   const fail = (reason: AiFailure) => ({ ok: false, reason, attempts }) as const;
 
   try {
-    const client = deps.client ?? createClient();
+    const client = deps.client ?? lab?.client ?? createClient();
     if (!client) return fail("off");
 
     const format = zodTextFormat(request.schema, purpose);
@@ -90,6 +93,9 @@ export async function askAi<T extends z.ZodType>(
         tokens: inputBytes + AI.maxOutputTokens,
         budget: AI.projectTokenBudget,
         response: request.response,
+        attempt,
+        reasoning: AI.reasoning,
+        ...here(),
       });
       if (!id) return fail(attempt === 1 ? "budget" : reason);
       attempts = attempt;
@@ -109,7 +115,6 @@ export async function askAi<T extends z.ZodType>(
           latencyMs: latency,
           usage: result.usage,
           error: result.error,
-          costUsd: costOf(model, result.usage),
         });
       } catch (error) {
         // The reservation still counts, so the budget stays safe.
@@ -124,15 +129,6 @@ export async function askAi<T extends z.ZodType>(
     log.error("ai.ask", { error, purpose });
     return fail("failed");
   }
-}
-
-function costOf(model: string, usage: Usage | null) {
-  const price = AI.prices[model];
-  if (!price || !usage) return undefined;
-  const fresh = usage.input - usage.cached;
-  return (
-    (fresh * price.input + usage.cached * price.cached + usage.output * price.output) / 1_000_000
-  );
 }
 
 function createClient() {

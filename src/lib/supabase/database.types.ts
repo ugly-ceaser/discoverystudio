@@ -39,17 +39,23 @@ export type Database = {
                   ]
                 },"ai_calls": {
                   Row: {
-                    "cached_tokens": number | null,"cost_usd": number | null,"created_at": string,"error": string | null,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"outcome": string,"output_tokens": number | null,"project_id": string,"prompt_version": number,"purpose": string,"refused": (string)[] | null,"reserved_tokens": number,"response_id": string | null
+                    "attempt": number,"cached_tokens": number | null,"cost_usd": number | null,"created_at": string,"error": string | null,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"outcome": string,"output_tokens": number | null,"parent_id": string | null,"price_id": number | null,"project_id": string,"prompt_version": number,"provider": string,"purpose": string,"reasoning": string | null,"refused": (string)[] | null,"reserved_tokens": number,"response_id": string | null,"trace_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cached_tokens"?: number | null,"cost_usd"?: number | null,"created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model": string,"outcome"?: string,"output_tokens"?: number | null,"project_id": string,"prompt_version": number,"purpose": string,"refused"?: (string)[] | null,"reserved_tokens": number,"response_id"?: string | null
+                    "attempt"?: number,"cached_tokens"?: number | null,"cost_usd"?: number | null,"created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model": string,"outcome"?: string,"output_tokens"?: number | null,"parent_id"?: string | null,"price_id"?: number | null,"project_id": string,"prompt_version": number,"provider"?: string,"purpose": string,"reasoning"?: string | null,"refused"?: (string)[] | null,"reserved_tokens": number,"response_id"?: string | null,"trace_id"?: string | null
                   }
                   Update: {
-                    "cached_tokens"?: number | null,"cost_usd"?: number | null,"created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model"?: string,"outcome"?: string,"output_tokens"?: number | null,"project_id"?: string,"prompt_version"?: number,"purpose"?: string,"refused"?: (string)[] | null,"reserved_tokens"?: number,"response_id"?: string | null
+                    "attempt"?: number,"cached_tokens"?: number | null,"cost_usd"?: number | null,"created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model"?: string,"outcome"?: string,"output_tokens"?: number | null,"parent_id"?: string | null,"price_id"?: number | null,"project_id"?: string,"prompt_version"?: number,"provider"?: string,"purpose"?: string,"reasoning"?: string | null,"refused"?: (string)[] | null,"reserved_tokens"?: number,"response_id"?: string | null,"trace_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ai_calls_price_id_fkey"
+      columns: ["price_id"]
+isOneToOne: false
+      referencedRelation: "ai_prices"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ai_calls_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -63,6 +69,118 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "ai_calls_response_id_fkey"
+      columns: ["response_id"]
+isOneToOne: false
+      referencedRelation: "responses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_checks": {
+                  Row: {
+                    "created_at": string,"found": number,"ids": (string)[],"passed": boolean,"rule": string,"trace_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"found": number,"ids"?: (string)[],"passed": boolean,"rule": string,"trace_id": string,"version": number
+                  }
+                  Update: {
+                    "created_at"?: string,"found"?: number,"ids"?: (string)[],"passed"?: boolean,"rule"?: string,"trace_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_checks_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
+      referencedRelation: "admin_ai_traces"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_checks_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
+      referencedRelation: "ai_traces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_prices": {
+                  Row: {
+                    "cached": number,"created_at": string,"id": number,"input": number,"model": string,"output": number,"provider": string,"valid_from": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cached": number,"created_at"?: string,"id"?: never,"input": number,"model": string,"output": number,"provider"?: string,"valid_from": string
+                  }
+                  Update: {
+                    "cached"?: number,"created_at"?: string,"id"?: never,"input"?: number,"model"?: string,"output"?: number,"provider"?: string,"valid_from"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_reviews": {
+                  Row: {
+                    "admin_email": string,"admin_id": string,"case_id": string,"correction": string | null,"created_at": string,"explanation": string | null,"id": string,"run_at": string,"severity": string | null,"status": string,"verdict": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_email": string,"admin_id": string,"case_id": string,"correction"?: string | null,"created_at"?: string,"explanation"?: string | null,"id"?: string,"run_at": string,"severity"?: string | null,"status": string,"verdict": string
+                  }
+                  Update: {
+                    "admin_email"?: string,"admin_id"?: string,"case_id"?: string,"correction"?: string | null,"created_at"?: string,"explanation"?: string | null,"id"?: string,"run_at"?: string,"severity"?: string | null,"status"?: string,"verdict"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_steps": {
+                  Row: {
+                    "detail": NonNullable<Json>,"duration_ms": number,"id": string,"operation": string,"parent_id": string | null,"started_at": string,"status": string,"trace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "detail"?: NonNullable<Json>,"duration_ms": number,"id": string,"operation": string,"parent_id"?: string | null,"started_at": string,"status": string,"trace_id": string
+                  }
+                  Update: {
+                    "detail"?: NonNullable<Json>,"duration_ms"?: number,"id"?: string,"operation"?: string,"parent_id"?: string | null,"started_at"?: string,"status"?: string,"trace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_steps_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
+      referencedRelation: "admin_ai_traces"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_steps_trace_id_fkey"
+      columns: ["trace_id"]
+isOneToOne: false
+      referencedRelation: "ai_traces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_traces": {
+                  Row: {
+                    "duration_ms": number,"error": string | null,"id": string,"kind": string,"project_id": string,"response_id": string | null,"started_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "duration_ms": number,"error"?: string | null,"id": string,"kind": string,"project_id": string,"response_id"?: string | null,"started_at": string,"status": string
+                  }
+                  Update: {
+                    "duration_ms"?: number,"error"?: string | null,"id"?: string,"kind"?: string,"project_id"?: string,"response_id"?: string | null,"started_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_traces_response_id_fkey"
       columns: ["response_id"]
 isOneToOne: false
       referencedRelation: "responses"
@@ -506,7 +624,27 @@ isOneToOne: false
                 }
           }
           Views: {
-            "admin_ai_usage": {
+            "admin_ai_traces": {
+                  Row: {
+                    "broken": number | null,"calls": number | null,"cost": number | null,"duration_ms": number,"error": string | null,"id": string,"kind": string,"name": string | null,"project_id": string,"started_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "admin_projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_traces_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"admin_ai_usage": {
                   Row: {
                     "calls": number | null,"cost": number | null,"failed": number | null,"project_id": string,"purpose": string,"tokens": number | null
                   }
@@ -573,7 +711,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admin_open_project":
+            "admin_ai_quality":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+"admin_open_project":
 { Args: { "p_admin": string,"p_email": string,"p_project": string }; Returns: boolean
                            },
 "admin_overview":
@@ -608,6 +749,11 @@ isOneToOne: false
                            },
 "ask_interview_question":
 { Args: { "p_next": Json,"p_project": string }; Returns: undefined
+                           },
+"check_discovery":
+{ Args: { "p_project": string }; Returns: {
+              "ids": (string)[],"rule": string
+            }[]
                            },
 "claim_delivery":
 { Args: { "p_reference": string }; Returns: boolean
@@ -661,6 +807,9 @@ isOneToOne: false
 "open_start":
 { Args: { "p_email": string,"p_start": string,"p_user": string }; Returns: string
                            },
+"record_ai_trace":
+{ Args: { "p_steps": Json,"p_trace": Json }; Returns: boolean
+                           },
 "record_discovery_start":
 { Args: { "p_consent_version": string,"p_email": string,"p_idea": string,"p_ip_hash": string }; Returns: string
                            },
@@ -674,7 +823,7 @@ isOneToOne: false
 { Args: { "p_category": string,"p_project": string,"p_user": string }; Returns: string
                            },
 "reserve_ai_call":
-{ Args: { "p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
+{ Args: { "p_about"?: Json,"p_budget": number,"p_model": string,"p_project": string,"p_prompt_version": number,"p_purpose": string,"p_tokens": number }; Returns: string
                            },
 "retire_line":
 { Args: { "p_finding": string,"p_project": string,"p_user": string }; Returns: string

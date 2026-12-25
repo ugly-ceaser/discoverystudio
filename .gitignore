@@ -22,3 +22,6 @@ namecheap-order-*.pdf
 
 # Vercel link
 .vercel
+
+# The newest run of the quality lab. quality/report.json is the one that counts.
+/quality/latest.json

@@ -5,6 +5,7 @@ import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi, type AiRequest, type AiResult } from "@/server/ai/ask";
 import { ledger } from "@/server/ai/ledger";
+import { fellBack, step, traced } from "@/server/ai/trace";
 import {
   findCategory,
   findItem,
@@ -85,7 +86,9 @@ export function itemStates(questions: InterviewQuestion[]) {
   );
 }
 
-type Known = {
+export type Known = {
+  /** Empty for what this turn has just learned. */
+  id: string;
   item: string;
   statement: string;
   settled: boolean;
@@ -93,7 +96,18 @@ type Known = {
 };
 
 /** What the turn knows, in the short form that AI gets instead of the whole conversation. */
-async function gather(
+const gather = (...about: Parameters<typeof load>) =>
+  step("CONTEXT_RETRIEVAL", async (note) => {
+    const turn = await load(...about);
+    note({
+      findings: turn.known.map(({ id }) => id).slice(0, 60),
+      unresolved: turn.known.filter(({ settled }) => !settled).length,
+      answers: turn.said.size,
+    });
+    return turn;
+  });
+
+async function load(
   project: string,
   loaded: Pick<LoadedInterview, "questions">,
   response?: string,
@@ -107,7 +121,7 @@ async function gather(
       .single(),
     admin
       .from("findings")
-      .select("item, statement, classification, finding_evidence(response_id, quote)")
+      .select("id, item, statement, classification, finding_evidence(response_id, quote)")
       .eq("project_id", project)
       .eq("outdated", false)
       .order("created_at"),
@@ -132,10 +146,9 @@ async function gather(
     loaded.questions.flatMap((q) => (q.response ? [[q.response.id, q.sequence] as const] : [])),
   );
   const start = about.data!.discovery_starts as { idea: string } | { idea: string }[] | null;
-  return {
+  return newTurn({
     project,
     response,
-    until: performance.now() + TURN_MS,
     questions: loaded.questions,
     building: about.data!.type,
     about: {
@@ -143,25 +156,43 @@ async function gather(
       company: about.data!.company ?? "",
       idea: (Array.isArray(start) ? start[0] : start)?.idea ?? "",
     },
-    known: findings.data!.map(({ item, statement, classification, finding_evidence }): Known => ({
-      item,
-      statement,
-      settled: classification !== "UNRESOLVED",
-      quotes: finding_evidence.flatMap(({ response_id, quote }) => {
-        const from = numbers.get(response_id);
-        return from ? [{ from, quote }] : [];
+    known: findings.data!.map(
+      ({ id, item, statement, classification, finding_evidence }): Known => ({
+        id,
+        item,
+        statement,
+        settled: classification !== "UNRESOLVED",
+        quotes: finding_evidence.flatMap(({ response_id, quote }) => {
+          const from = numbers.get(response_id);
+          return from ? [{ from, quote }] : [];
+        }),
       }),
-    })),
-    neverSkip: skips.data!.map(({ category }) => category),
-    said: new Map<number, Said>(
-      loaded.questions.flatMap((q) => (q.response ? [[q.sequence, q.response]] : [])),
     ),
+    neverSkip: skips.data!.map(({ category }) => category),
     callsBefore: calls?.count ?? 0,
-    /** The question the client did not understand, when it is being asked again. */
-    notUnderstood: undefined as InterviewQuestion | undefined,
-  };
+  });
 }
-type Turn = Awaited<ReturnType<typeof gather>>;
+
+/** One turn at work. The quality lab makes these too, for clients who do not exist. */
+export const newTurn = (start: {
+  project: string;
+  response?: string;
+  questions: InterviewQuestion[];
+  building: string | null;
+  about: About;
+  known: Known[];
+  neverSkip: string[];
+  callsBefore: number;
+}) => ({
+  ...start,
+  until: performance.now() + TURN_MS,
+  said: new Map<number, Said>(
+    start.questions.flatMap((q) => (q.response ? [[q.sequence, q.response]] : [])),
+  ),
+  /** The question the client did not understand, when it is being asked again. */
+  notUnderstood: undefined as InterviewQuestion | undefined,
+});
+export type Turn = ReturnType<typeof newTurn>;
 
 const ask = <T extends z.ZodType>(
   turn: Turn,
@@ -211,8 +242,10 @@ const described = ({ about, building }: Turn) => ({
 const context = (turn: Turn, interview: Interview) => ({
   client: described(turn),
   ...(turn.questions.length > 0 && { last_question: turn.questions.at(-1)!.text }),
-  known: turn.known.map(({ settled, ...finding }) => ({
-    ...finding,
+  known: turn.known.map(({ settled, item, statement, quotes }) => ({
+    item,
+    statement,
+    quotes,
     ...(!settled && { unresolved: true }),
   })),
   earlier_questions: askedBefore(turn, interview).map((question) => {
@@ -252,6 +285,7 @@ async function review(turn: Turn, interview: Interview, candidates: Candidate[])
       })),
       client: described(turn),
       known: turn.known.filter(({ settled }) => settled).map(({ statement }) => statement),
+      still_open: turn.known.filter(({ settled }) => !settled).map(({ statement }) => statement),
       new: candidates.map(({ item, text, suggestions }) => ({
         topic: [findCategory(item.split(".")[0]!)?.title, titleOf(item), findItem(item)?.find]
           .filter(Boolean)
@@ -287,7 +321,7 @@ type FirstDraft = { draft: Draft; call: string };
  * is checked. After that comes a prepared question. Where neither works, the item is
  * recorded as unresolved, and we move on.
  */
-async function choose(
+export async function choose(
   turn: Turn,
   interview: Interview,
   { drafts, first, online = true }: { drafts: number; first?: FirstDraft; online?: boolean },
@@ -305,17 +339,21 @@ async function choose(
     if (current) {
       const { draft, call } = current;
       const question = toQuestion(draft);
-      let problems = draftProblems(draft, target, earlier, {
-        about: turn.about,
-        said: turn.said,
-        state: interview.items[target.item],
-        last: turn.questions.at(-1)?.text,
+      const problems = await step("QUESTION_VALIDATION", async (note) => {
+        let found = draftProblems(draft, target, earlier, {
+          about: turn.about,
+          said: turn.said,
+          state: interview.items[target.item],
+          last: turn.questions.at(-1)?.text,
+        });
+        if (found.length === 0) {
+          const judged = await review(turn, interview, [{ ...question, prepared: false }]);
+          found = judged ? judged[0]! : ["unchecked"];
+          if (!judged) online = false;
+        }
+        note({ item: target.item, call, problems: found }, found.length > 0);
+        return found;
       });
-      if (problems.length === 0) {
-        const judged = await review(turn, interview, [{ ...question, prepared: false }]);
-        problems = judged ? judged[0]! : ["unchecked"];
-        if (!judged) online = false;
-      }
       if (problems.length === 0)
         return {
           next: {
@@ -365,6 +403,7 @@ async function fallBack(
   interview: Interview,
   online: boolean,
 ): Promise<{ next: Next | null; items: Record<string, ItemState> }> {
+  fellBack();
   const items: Record<string, ItemState> = {};
   const choices: { target: Target; passed: Record<string, ItemState> }[] = [];
   const now = () => ({ ...interview, items: { ...interview.items, ...items } });
@@ -487,14 +526,26 @@ async function read(
     };
   }
 
-  const { items, learned } = learn(result.data, {
-    interview,
-    said: turn.said,
-    current: { sequence, item, kind: response!.kind },
-    neverSkip: turn.neverSkip,
+  const { items, learned } = await step("KNOWLEDGE_EXTRACTION", async (note) => {
+    const kept = learn(result.data, {
+      interview,
+      said: turn.said,
+      current: { sequence, item, kind: response!.kind },
+      neverSkip: turn.neverSkip,
+    });
+    const { findings, skips } = kept.learned;
+    if (skips.length > 0) kept.learned.skips = await supportedSkips(turn, interview, skips);
+    note({
+      item,
+      state: kept.items[item],
+      proposed: result.data.findings.length,
+      kept: findings.length,
+      unresolved: findings.filter(({ classification }) => classification === "UNRESOLVED").length,
+      skips_proposed: result.data.skips.length,
+      skips_kept: kept.learned.skips.length,
+    });
+    return kept;
   });
-  if (learned.skips.length > 0)
-    learned.skips = await supportedSkips(turn, interview, learned.skips);
   return {
     ok: true as const,
     items,
@@ -531,6 +582,7 @@ function remember(turn: Turn, learned: Learned) {
   const numbers = new Map([...turn.said].map(([number, { id }]) => [id, number]));
   for (const { item, statement, classification, evidence } of learned.findings)
     turn.known.push({
+      id: "",
       item,
       statement,
       settled: classification === "INFERRED",
@@ -538,7 +590,10 @@ function remember(turn: Turn, learned: Learned) {
     });
 }
 
-export async function startInterview(project: string, user: string) {
+export const startInterview = (...about: Parameters<typeof start>) =>
+  traced({ project: about[0], kind: "start_interview" }, () => start(...about));
+
+async function start(project: string, user: string) {
   const rules: Interview = {
     version: INTERVIEW_VERSION,
     type: null,
@@ -570,7 +625,10 @@ export async function startInterview(project: string, user: string) {
 }
 
 /** Carries on after a pause, or after finishing when there is more to ask. */
-export async function resumeInterview(project: string, user: string, interview: LoadedInterview) {
+export const resumeInterview = (...about: Parameters<typeof resume>) =>
+  traced({ project: about[0], kind: "resume_interview" }, () => resume(...about));
+
+async function resume(project: string, user: string, interview: LoadedInterview) {
   if (interview.state !== "paused" && interview.state !== "review") return;
   const admin = createAdminClient();
   const steer = {
@@ -605,72 +663,95 @@ export async function resumeInterview(project: string, user: string, interview: 
   }
 }
 
+function answeredLast(questions: InterviewQuestion[]) {
+  const question = questions.findLast(({ response }) => response);
+  if (!question) throw new Error("There is no response to finish");
+  return question;
+}
+/** What an answer says about its item before anyone has read it. */
+const stateOfAnswer = (rules: Interview, { item, response }: InterviewQuestion) => ({
+  [item]: stateAfter(response!.kind, rules.items[item]),
+});
+
+/** What the newest answer taught us, and what to ask next. Saves nothing. */
+export async function decide(turn: Turn, rules: Interview) {
+  const question = answeredLast(turn.questions);
+  const { response, item } = question;
+  const withItems = (items: Record<string, ItemState>, notApplicable: string[] = []) => ({
+    ...rules,
+    items: { ...rules.items, ...items },
+    notApplicable: [...rules.notApplicable, ...notApplicable],
+  });
+  let items: Record<string, ItemState> = stateOfAnswer(rules, question);
+  let learned = NOTHING;
+  let first: FirstDraft | undefined;
+  // A turn that was cut off may have used its tries already.
+  let drafts = Math.max(0, MAX_DRAFTS - turn.callsBefore);
+  let online = drafts > 0;
+  if (online && (response!.text || response!.chosen.length > 0)) {
+    const result = await read(turn, withItems(items), question, true, rules.items[item]);
+    drafts -= result.attempts;
+    if (result.ok) {
+      items = { ...items, ...result.items };
+      ({ learned, first } = result);
+      remember(turn, learned);
+    } else {
+      online = wasReply(result);
+    }
+  }
+  const skipped = learned.skips.map(({ category }) => category);
+  const chosen = await choose(turn, withItems(items, skipped), { drafts, first, online });
+  return { items: { ...items, ...chosen.items }, learned, next: chosen.next };
+}
+
 /**
  * The second half of a turn. The response is already saved, so this can run again
  * whenever the first attempt did not finish, such as after a closed browser.
  */
-export async function completeTurn(project: string, user: string, loaded: LoadedInterview) {
-  const question = loaded.questions.findLast(({ response }) => response);
-  if (!question) throw new Error("There is no response to finish");
+export const completeTurn = (...about: Parameters<typeof complete>) =>
+  traced(
+    {
+      project: about[0],
+      kind: "turn",
+      response: about[2].questions.findLast(({ response }) => response)?.response?.id,
+    },
+    () => complete(...about),
+  );
+
+async function complete(project: string, user: string, loaded: LoadedInterview) {
+  const question = answeredLast(loaded.questions);
   const response = question.response!;
-  const base = {
-    [question.item]: stateAfter(response.kind, loaded.rules.items[question.item]),
-  };
-  const withItems = (items: Record<string, ItemState>, notApplicable: string[] = []) => ({
-    ...loaded.rules,
-    items: { ...loaded.rules.items, ...items },
-    notApplicable: [...loaded.rules.notApplicable, ...notApplicable],
-  });
   const settle = async (
     items: Record<string, ItemState>,
     learned: Learned,
     next: Next | null,
   ): Promise<void> =>
-    check(
-      "finish the turn",
-      await createAdminClient().rpc("settle_turn", {
-        p_project: project,
-        p_user: user,
-        p_version: loaded.version,
-        p_response: response.id,
-        p_items: items,
-        p_learned: learned,
-        p_next: next ?? undefined,
-      }),
-    );
+    step("FINAL_OUTPUT", async (note) => {
+      note({ item: next?.item, source: next?.source, basis: next?.basis.kind });
+      check(
+        "finish the turn",
+        await createAdminClient().rpc("settle_turn", {
+          p_project: project,
+          p_user: user,
+          p_version: loaded.version,
+          p_response: response.id,
+          p_items: items,
+          p_learned: learned,
+          p_next: next ?? undefined,
+        }),
+      );
+    });
 
   const turn = await gather(project, loaded, response.id);
   try {
-    let items: Record<string, ItemState> = base;
-    let learned = NOTHING;
-    let first: FirstDraft | undefined;
-    // A turn that was cut off may have used its tries already.
-    let drafts = Math.max(0, MAX_DRAFTS - turn.callsBefore);
-    let online = drafts > 0;
-    if (online && (response.text || response.chosen.length > 0)) {
-      const result = await read(
-        turn,
-        withItems(items),
-        question,
-        true,
-        loaded.rules.items[question.item],
-      );
-      drafts -= result.attempts;
-      if (result.ok) {
-        items = { ...items, ...result.items };
-        ({ learned, first } = result);
-        remember(turn, learned);
-      } else {
-        online = wasReply(result);
-      }
-    }
-    const skipped = learned.skips.map(({ category }) => category);
-    const chosen = await choose(turn, withItems(items, skipped), { drafts, first, online });
-    await settle({ ...items, ...chosen.items }, learned, chosen.next);
+    const { items, learned, next } = await decide(turn, loaded.rules);
+    await settle(items, learned, next);
   } catch (error) {
     // Whatever went wrong with AI, the client gets their next question.
     log.error("interview.turn", { error });
-    const { next, items } = await fallBack(turn, withItems(base), false);
+    const base = stateOfAnswer(loaded.rules, question);
+    const rules = { ...loaded.rules, items: { ...loaded.rules.items, ...base } };
+    const { next, items } = await fallBack(turn, rules, false);
     await settle({ ...base, ...items }, NOTHING, next);
   }
 }
@@ -698,7 +779,10 @@ async function readSaved(
 }
 
 /** Reads a changed answer again. It does not use up a question. */
-export async function learnFromEdit(
+export const learnFromEdit = (...about: Parameters<typeof readEdit>) =>
+  traced({ project: about[0], kind: "read_edit" }, () => readEdit(...about));
+
+async function readEdit(
   project: string,
   user: string,
   loaded: LoadedInterview,

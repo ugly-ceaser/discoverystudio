@@ -8,3 +8,5 @@ brand
 *.pdf
 AGENTS.md
 .claude
+/quality/*.json
+.mcp.json

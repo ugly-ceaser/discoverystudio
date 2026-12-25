@@ -8,6 +8,8 @@ import { deletionEmail } from "@/server/email/templates";
 
 /** How many emails or accounts one run handles. The rest wait until tomorrow. */
 const AT_ONCE = 40;
+/** How long we keep the steps of AI work. What the calls cost stays with the project. */
+const TRACES_MS = 180 * 24 * 60 * 60 * 1_000;
 const WARNING_MS = 14 * 24 * 60 * 60 * 1_000;
 
 /**
@@ -18,6 +20,12 @@ export async function cleanUp() {
   const admin = createAdminClient();
   const deleted = await admin.rpc("delete_unused");
   if (deleted.error) throw new Error(`Could not delete: ${deleted.error.message}`);
+
+  const old = await admin
+    .from("ai_traces")
+    .delete()
+    .lt("started_at", new Date(Date.now() - TRACES_MS).toISOString());
+  if (old.error) log.error("cleanup.traces", { error: old.error.message });
 
   const due = await admin.rpc("notices_due", { p_limit: AT_ONCE });
   if (due.error) throw new Error(`Could not find who to warn: ${due.error.message}`);

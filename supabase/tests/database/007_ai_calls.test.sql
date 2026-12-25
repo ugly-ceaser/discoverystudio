@@ -16,7 +16,7 @@ grant execute on function pg_temp.reserve(int) to service_role;
 
 select ok(not has_table_privilege('anon', 'public.ai_calls', 'select, insert, update, delete'), 'visitors cannot touch AI calls');
 select ok(not has_table_privilege('authenticated', 'public.ai_calls', 'select, insert, update, delete'), 'clients cannot touch AI calls');
-select ok(not has_function_privilege('authenticated', 'public.reserve_ai_call(uuid,text,text,int,int,int)', 'execute'), 'clients cannot reserve AI calls');
+select ok(not has_function_privilege('authenticated', 'public.reserve_ai_call(uuid,text,text,int,int,int,jsonb)', 'execute'), 'clients cannot reserve AI calls');
 select ok(not has_table_privilege('service_role', 'public.ai_calls', 'delete'), 'the server cannot delete the record');
 select ok(not has_column_privilege('service_role', 'public.ai_calls', 'reserved_tokens', 'update'), 'or change what was reserved');
 

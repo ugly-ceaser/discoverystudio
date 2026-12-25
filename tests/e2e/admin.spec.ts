@@ -55,6 +55,9 @@ test("others get nothing of the dashboard", async ({ page }) => {
     "/payments",
     "/messages",
     "/log",
+    "/quality",
+    "/quality/traces",
+    "/quality/lab",
   ]) {
     // Everything that was sent, and not only what is on screen.
     const response = await page.request.get(`/admin${path}`);
@@ -123,6 +126,43 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
     await check(page);
     await fits(page);
   }
+
+  // How AI does, without anything the client wrote.
+  await menu.getByRole("link", { name: "AI quality" }).click();
+  await expect(page.getByRole("heading", { name: "Rules that must never break" })).toBeVisible();
+  await check(page);
+  await fits(page);
+  await page.getByRole("link", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL(/days=7/);
+  const quality = page.getByRole("navigation", { name: "AI quality" });
+  await quality.getByRole("link", { name: "Every piece of work" }).click();
+  await expect(page.getByRole("heading", { name: "AI work", level: 1 })).toBeVisible();
+  await check(page);
+  await fits(page);
+  const { data: work } = await database()
+    .from("ai_traces")
+    .select("id")
+    .eq("project_id", project)
+    .eq("kind", "turn")
+    .limit(1)
+    .single();
+  await page.goto(`/admin/quality/traces/${work!.id}`);
+  await expect(cell("Wrote down what was learned")).toBeVisible();
+  await expect(page.getByText("All 9 rules held.")).toBeVisible();
+  expect(await page.content()).not.toContain("We run a clinic");
+  await check(page);
+  await fits(page);
+  await quality.getByRole("link", { name: "Test clients" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Client corrects themself" });
+  await row.locator("summary").click();
+  await row.getByLabel("What do you think of it?").selectOption("Missed something");
+  await row.getByLabel("How bad is it?").selectOption("Small");
+  const opinion = `It is too short ${email}`;
+  await row.getByLabel("What is wrong?").fill(opinion);
+  await check(page);
+  await fits(page);
+  await button(page, "Save my opinion").locator("visible=true").click();
+  await expect(row.getByText(opinion)).toBeVisible();
 
   // Everything the client wrote is closed, whatever address the admin tries.
   await page.goto("/admin/projects?q=We+run+a+clinic");
