@@ -3,8 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataList } from "@/components/ui/data-list";
 import { Panel } from "@/components/ui/panel";
 import { findTopic } from "@/features/discovery/engine";
-import { findCategory } from "@/features/discovery/interview/categories";
-import { titleOf } from "@/features/discovery/interview/checks";
+import { leftOutTitle, titleOf } from "@/features/discovery/interview/categories";
 import type { LoadedInterview } from "@/features/discovery/interview/queries";
 import { getReview, type ReviewLine } from "@/features/discovery/interview/review";
 import { getSuggestions } from "@/features/discovery/interview/suggestions";
@@ -137,7 +136,7 @@ export function Answers({
   const rows = interview
     ? interview.questions.map(({ response, category, revised, source, ...question }) => ({
         ...question,
-        topic: findCategory(category)?.title,
+        topic: leftOutTitle(category),
         written: response?.text ?? "",
         chosen: response?.chosen ?? [],
         revised,

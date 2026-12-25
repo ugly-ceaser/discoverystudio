@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { INTERVIEW_VERSION, LIMITS } from "./categories";
 import type { Interview, ItemState } from "./engine";
 import type { LoadedInterview } from "./queries";
 import { missedAnswers, reviewTopics, toConflicts, type ReviewLine } from "./review";
 
 vi.mock("server-only", () => ({}));
+
+/** What sessions of version 3 began with, and keep. */
+const LIMITS = { total: 40, category: 5, categories: { functionality: 8 }, clarifications: 2 };
+const INTERVIEW_VERSION = 3;
 
 const line = (id: string, change: Partial<ReviewLine> = {}): ReviewLine => ({
   id,

@@ -53,7 +53,7 @@ export function DiscoveryStatus({
   const content = {
     new: {
       title: "Ready for your first question",
-      text: "We’ll ask one question at a time. Each answer is saved, so you can stop whenever you like.",
+      text: "It takes about 15 minutes, and most answers are a tap or a sentence. Each one is saved, so you can stop whenever you like.",
       action: begin("Start discovery"),
     },
     in_progress: {

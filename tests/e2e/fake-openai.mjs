@@ -2,9 +2,11 @@
 // those whose idea contains [ai].
 import { createServer } from "node:http";
 
-const draft = (item) => ({
+/** Questions in a row must not begin the same way, so they take turns. */
+const draft = (item, based_on, last) => ({
   item,
-  question: `AI question about ${item}?`,
+  based_on,
+  question: `${last?.startsWith("Here") ? "Now" : "Here is"} an AI question about ${item}?`,
   meaning: "This is what it means.",
   why: "This is why it helps.",
   multiple: false,
@@ -14,20 +16,25 @@ const draft = (item) => ({
   })),
 });
 
-function read({ answer, may_follow_up, may_reword, next_items }) {
+function read({ client, answer, may_follow_up, may_reword, next_items, last_question }) {
   const quote = answer.written || answer.chosen[0].label;
+  const name = { from: 0, quote: client.name };
+  const theirs = { from: answer.number, quote };
   if (quote.includes("don't understand")) {
     const item = may_reword ? answer.asked_about : next_items[0];
-    const again = { ...draft(item), question: `Simpler question about ${item}?` };
+    const again = {
+      ...draft(item, name, last_question),
+      question: `Simpler question about ${item}?`,
+    };
     return {
       not_understood: true,
       findings: [],
       items: [],
       skips: [],
-      next_question: may_reword ? again : draft(item),
+      next_question: may_reword ? again : draft(item, name, last_question),
     };
   }
-  const vague = quote.includes("vague") && may_follow_up;
+  const vague = quote.includes("vague");
   return {
     not_understood: false,
     findings: [
@@ -43,26 +50,33 @@ function read({ answer, may_follow_up, may_reword, next_items }) {
     ],
     items: [{ item: answer.asked_about, state: vague ? "unclear" : "covered" }],
     skips: quote.includes("no design")
-      ? [{ category: "design", reason: "You said it needs no design.", quote: "no design" }]
+      ? [{ category: "scope.design", reason: "You said it needs no design.", quote: "no design" }]
       : [],
-    next_question: vague
-      ? draft(answer.asked_about)
-      : next_items.length > 0
-        ? draft(next_items[0])
-        : null,
+    next_question:
+      vague && may_follow_up
+        ? draft(answer.asked_about, theirs, last_question)
+        : next_items.length > 0
+          ? draft(next_items[0], theirs, last_question)
+          : null,
   };
 }
 
 const replies = {
   read_answer: read,
-  draft_question: ({ ask_about, opening, project }) => ({
+  draft_question: ({ ask_about, opening, client, last_question }) => ({
     next_question: {
-      ...draft(ask_about),
-      ...(opening && { question: `First question about: ${project.idea.split(" [")[0]}?` }),
+      ...draft(ask_about, { from: 0, quote: client.name }, last_question),
+      ...(opening && { question: `First question about: ${client.description.split(" [")[0]}?` }),
     },
   }),
   check_question: (input) => ({
-    questions: input.new.map(() => ({ same_as: 0, already_answered: false, fits: true })),
+    questions: input.new.map(() => ({
+      same_as: 0,
+      already_answered: false,
+      fits: true,
+      assumes: false,
+      useful: true,
+    })),
   }),
   explain_question: ({ client_asks, earlier }) => ({
     answer: `Explained: ${client_asks} (${earlier.length} before)`,
@@ -103,11 +117,12 @@ createServer(async (request, response) => {
   const { input, text } = JSON.parse(body);
   const data = JSON.parse(input);
   response.setHeader("content-type", "application/json");
-  if (data.project && !data.project.idea.includes("[ai]")) {
+  const idea = data.project?.idea ?? data.client?.description;
+  if (idea && !idea.includes("[ai]")) {
     response.statusCode = 401;
     return response.end(JSON.stringify({ error: { message: "Down", code: "test_down" } }));
   }
-  if (data.project?.idea.includes("[slow]")) await new Promise((done) => setTimeout(done, 3_000));
+  if (idea?.includes("[slow]")) await new Promise((done) => setTimeout(done, 3_000));
   const reply = JSON.stringify(replies[text.format.name](data));
   response.end(
     JSON.stringify({

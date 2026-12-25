@@ -38,7 +38,7 @@ test("a client corrects, approves by topic and then approves the whole", async (
   test.setTimeout(60_000);
   await openReview(page, "Online booking [ai]", ["We run a clinic", "Phones ring all day"]);
   const { project, user } = await openedProject(page);
-  const business = topic(page, "Business overview");
+  const business = topic(page, "What you’re building");
   await expect(business).toContainText("Understood: We run a clinic");
   await expect(business.locator("mark").first()).toHaveText("We run a clinic");
   await expect(approval(page)).toContainText("Approve each topic first");
@@ -101,10 +101,10 @@ test("a client corrects, approves by topic and then approves the whole", async (
 test("a contradiction shows both sides, and unclear points can stay open", async ({ page }) => {
   test.setTimeout(60_000);
   await openReview(page, "Online booking [ai]", ["It is free for all", "It is paid monthly"]);
-  const business = topic(page, "Business overview");
+  const business = topic(page, "What you’re building");
   const clash = business.getByRole("listitem").filter({ hasText: "Is it free, or paid?" });
   await expect(clash.locator("mark")).toHaveText(["It is free for all", "It is paid monthly"]);
-  await expect(topic(page, "Goals and objectives")).toContainText("Not discussed.");
+  await expect(topic(page, "How people will use it")).toContainText("Not discussed.");
   await expectAccessible(page);
   await clash.getByRole("button", { name: "Settle this" }).click();
   await clash.getByRole("textbox").fill("Free for patients, paid by clinics");
@@ -119,11 +119,11 @@ test("a contradiction shows both sides, and unclear points can stay open", async
 test("without AI, the client approves their own answers word for word", async ({ page }) => {
   test.setTimeout(60_000);
   await openReview(page, "Online booking", ["We run a clinic"]);
-  const business = topic(page, "Business overview");
+  const business = topic(page, "What you’re building");
   await expect(business).toContainText("Your answer to:");
   await expect(business.locator("mark")).toHaveText("We run a clinic");
   // Something that was never discussed.
-  const goals = topic(page, "Goals and objectives");
+  const goals = topic(page, "How people will use it");
   await goals.getByRole("button", { name: "Add this" }).first().click();
   await goals.getByRole("textbox").fill("Fewer missed visits");
   await goals.getByRole("button", { name: "Save my words" }).click();
@@ -137,7 +137,7 @@ test("a page that shows old lines cannot approve them", async ({ page, context }
   const { project } = await openedProject(page);
   const old = await context.newPage();
   await old.goto(page.url());
-  const change = topic(page, "Business overview").getByRole("button", { name: "Change" });
+  const change = topic(page, "What you’re building").getByRole("button", { name: "Change" });
   await change.click();
   await page.getByRole("textbox").fill("We run a hospital");
   await button(page, "Save my words").click();
@@ -162,16 +162,17 @@ test("the client reads the document, approves it, and keeps every version", asyn
   const sheet = page.getByRole("article");
   await expect(sheet.getByRole("heading", { level: 1 })).toHaveText("Clinic booking");
   await expect(sheet).toContainText("Waiting for your approval");
-  const business = sheet.getByRole("region", { name: "4. Product overview" });
+  const business = sheet.getByRole("region", { name: "01 The big picture" });
   await expect(business).toContainText("Understood: We run a clinic");
-  await expect(business.locator("mark").last()).toHaveText("We run a clinic");
+  await expect(business.locator("mark")).toHaveText("Online booking [ai]");
   // What is unclear is an open question, never a requirement.
   await expect(business).not.toContainText("vague hope");
-  await expect(
-    sheet.getByRole("region", { name: "37. Assumptions and unresolved questions" }),
-  ).toContainText("vague hope");
-  await business.getByRole("link", { name: "Answer 1" }).click();
-  await expect(page.locator("#answer-1")).toBeInViewport();
+  await expect(sheet.getByRole("region", { name: /Decisions and open questions/ })).toContainText(
+    "vague hope",
+  );
+  await sheet.getByText("Where this comes from").click();
+  await expect(sheet.locator("details")).toContainText("Behind 1.1");
+  await expect(sheet.locator("details mark")).toHaveText("We run a clinic");
   await expectAccessible(page);
 
   await button(page, "Approve this document").click();
@@ -182,14 +183,14 @@ test("the client reads the document, approves it, and keeps every version", asyn
   const waiting = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download the PDF" }).click();
   const file = await waiting;
-  expect(file.suggestedFilename()).toBe("clinic-booking-prd-v1.pdf");
+  expect(file.suggestedFilename()).toBe("clinic-booking-blueprint-v1.pdf");
   const bytes = await readFile(await file.path());
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
   expect(bytes.length).toBeGreaterThan(10_000);
 
   // A later change needs both approvals again. The first version stays as it was.
   await page.getByRole("link", { name: "Change something" }).click();
-  await topic(page, "Business overview").getByRole("button", { name: "Change" }).click();
+  await topic(page, "What you’re building").getByRole("button", { name: "Change" }).click();
   await page.getByRole("textbox").fill("We run a hospital");
   await button(page, "Save my words").click();
   await expect(page.getByText("We run a hospital")).toBeVisible();
@@ -260,23 +261,17 @@ test("a client decides which suggestions go into the document", async ({ page })
 
   await page.getByRole("link", { name: "Read your document" }).click();
   const sheet = page.getByRole("article");
-  const section = (name: string) => sheet.getByRole("region", { name });
-  await expect(section("3. Executive summary")).toContainText("Our own short summary");
-  await expect(section("3. Executive summary")).toContainText(
-    "Suggested by us, reworded and accepted by the client",
-  );
-  await expect(section("28. Security and privacy")).toContainText("Suggested for security");
-  await expect(section("28. Security and privacy")).toContainText(
-    "Suggested by us, accepted by the client",
-  );
+  const section = (name: RegExp) => sheet.getByRole("region", { name });
+  await expect(section(/The big picture/)).toContainText("Our own short summary");
+  await expect(section(/The big picture/)).toContainText("Recommended, in your words");
+  await expect(section(/What makes it complete/)).toContainText("Suggested for security");
+  await expect(section(/What makes it complete/)).toContainText("Recommended");
   // Yellow stays for the client's own words.
-  await expect(section("28. Security and privacy").locator("mark")).toHaveCount(0);
+  await expect(section(/What makes it complete/).locator("mark")).toHaveCount(0);
   await expect(sheet).not.toContainText("Suggested for scope");
   // Nobody decided on these, so they are questions and not requirements.
   await expect(sheet).not.toContainText("Suggested for acceptance");
-  await expect(section("37. Assumptions and unresolved questions")).toContainText(
-    "About Acceptance criteria",
-  );
+  await expect(section(/Decisions and open questions/)).toContainText("About Acceptance criteria");
   await expect(approval(page)).toContainText("You haven’t decided on all of our suggestions.");
   await expectAccessible(page);
   await button(page, "Approve this document").click();
@@ -288,7 +283,7 @@ test("a client decides which suggestions go into the document", async ({ page })
   await expect(scope.getByText("Included", { exact: true })).toBeVisible();
   await page.goto(`/projects/${project}/document`);
   await expect(approval(page)).toContainText("It changed since you last approved it.");
-  await expect(section("10. Product scope")).toContainText("Suggested for scope");
+  await expect(section(/first version/)).toContainText("Suggested for scope");
 });
 
 test("without AI, the client can go on without suggestions", async ({ page }) => {
@@ -300,9 +295,9 @@ test("without AI, the client can go on without suggestions", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("link", { name: "Go to your document without them" }).click();
-  await expect(
-    page.getByRole("region", { name: "37. Assumptions and unresolved questions" }),
-  ).toContainText("Not worked out yet");
+  await expect(page.getByRole("region", { name: /Decisions and open questions/ })).toContainText(
+    "Not worked out yet",
+  );
 });
 
 test("nobody else can open a document", async ({ page, browser }) => {

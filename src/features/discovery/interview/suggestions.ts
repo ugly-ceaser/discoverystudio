@@ -4,7 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { getProject } from "@/features/projects/queries";
 import { askAi } from "@/server/ai/ask";
-import { titleOf } from "./checks";
+import { titleOf } from "./categories";
 import { master, sectionsFor, suggestionParts, type PartKey } from "./master";
 import {
   PROMPT_VERSION,
@@ -62,12 +62,16 @@ const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** Where a figure of our own would read as a promise that nobody made. */
+const NO_FIGURES = ["performance", "reliability", "backup", "security", "acceptance", "testing"];
+const figures = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+
 /** What we accept from AI. Everything else is dropped without a trace in the PRD. */
 export function checkSuggestions(
   drafts: DraftSuggestion[],
   part: PartKey,
   type: string | null,
-  lines: { id: string }[],
+  lines: { id: string; statement: string }[],
   existing: { section: string; title: string }[],
 ) {
   const seen = new Set(existing.map(({ section, title }) => `${section} ${plain(title)}`));
@@ -81,11 +85,16 @@ export function checkSuggestions(
     const based = [...new Set(draft.based_on)].flatMap((number) => lines[number - 1]?.id ?? []);
     const id = `${draft.section} ${plain(title)}`;
     const count = counts.get(draft.section) ?? 0;
+    const approved = new Set(lines.flatMap(({ statement }) => figures(statement)));
+    const invented =
+      NO_FIGURES.includes(draft.section) &&
+      figures(`${title} ${statement} ${means}`).some((figure) => !approved.has(figure));
     if (
       section?.suggest?.part !== part ||
       count >= section.suggest.max ||
       seen.has(id) ||
       based.length === 0 ||
+      invented ||
       !title ||
       title.length > 120 ||
       !statement ||

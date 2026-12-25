@@ -255,70 +255,79 @@ export function ResponseForm({
             </fieldset>
           ) : null}
           <label htmlFor="response-text" className="mt-6 mb-2 block font-semibold">
-            Something else, or more detail
+            Something different, or more detail
           </label>
+          <p id="response-hint" className="text-muted -mt-1.5 mb-2 text-sm">
+            Our ideas are only a start. A few words of your own help most.
+          </p>
           <Textarea
             id="response-text"
             name="text"
             aria-invalid={invalid}
             maxLength={ANSWER_MAX}
             defaultValue={question.response?.text}
-            className="field-sizing-content max-h-[60svh] min-h-28 p-4 text-lg"
+            aria-describedby="response-hint"
+            className="field-sizing-content max-h-[50svh] min-h-20 p-4 text-lg"
           />
         </div>
         <MoveProblem result={result} />
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button
-            ref={submit}
-            type="submit"
-            pending={busy("answered")}
-            className="min-h-13 px-8 text-base"
-          >
-            {busy("answered")
-              ? editing
-                ? "Saving…"
-                : "Reading your answer…"
-              : editing
-                ? "Save changes"
-                : "Save and continue"}
-          </Button>
-          <Button
-            variant="secondary"
-            pending={busy("unsure")}
-            onClick={() => reply("unsure")}
-            className="min-h-13"
-          >
-            I’m not sure
-          </Button>
-          <Button
-            variant="secondary"
-            pending={busy("not_applicable")}
-            onClick={() => reply("not_applicable")}
-            className="min-h-13"
-          >
-            This doesn’t apply
-          </Button>
-          {editing ? (
-            <ButtonLink href={back!} variant="quiet" className="min-h-13">
-              Cancel
-            </ButtonLink>
-          ) : (
+        {/* Going on is always within reach. On a phone only that, to leave room for the question. */}
+        <div className="border-rule z-10 mt-5 bg-white max-sm:contents sm:sticky sm:bottom-0 sm:-mx-8 sm:flex sm:flex-wrap sm:items-center sm:gap-1 sm:border-t sm:px-8 sm:py-3 lg:-mx-12 lg:px-12 xl:-mx-10 xl:px-10 2xl:-mx-14 2xl:px-14">
+          <div className="border-rule sticky bottom-0 z-10 -mx-5 mt-5 border-t bg-white px-5 py-3 sm:contents">
+            <Button
+              ref={submit}
+              type="submit"
+              pending={busy("answered")}
+              className="min-h-13 w-full px-6 text-base sm:mr-1 sm:w-auto"
+            >
+              {busy("answered")
+                ? editing
+                  ? "Saving…"
+                  : "Reading your answer…"
+                : editing
+                  ? "Save changes"
+                  : "Save and continue"}
+            </Button>
+          </div>
+          <div className="-ml-3 flex flex-wrap items-center gap-1 sm:contents">
             <Button
               variant="quiet"
-              pending={busy("skipped")}
-              onClick={() => reply("skipped")}
-              className="min-h-13"
+              pending={busy("unsure")}
+              onClick={() => reply("unsure")}
+              className="px-3 sm:px-2.5"
             >
-              Skip for now
+              I’m not sure
             </Button>
-          )}
+            <Button
+              variant="quiet"
+              pending={busy("not_applicable")}
+              onClick={() => reply("not_applicable")}
+              className="px-3 sm:px-2.5"
+            >
+              This doesn’t apply
+            </Button>
+            {editing ? (
+              <ButtonLink href={back!} variant="quiet" className="px-3 sm:px-2.5">
+                Cancel
+              </ButtonLink>
+            ) : (
+              <Button
+                variant="quiet"
+                pending={busy("skipped")}
+                onClick={() => reply("skipped")}
+                className="px-3 sm:px-2.5"
+              >
+                Skip for now
+              </Button>
+            )}
+          </div>
         </div>
       </form>
 
       {editing ? null : (
         <>
-          <div hidden={thinking !== null} className="border-rule mt-10 border-t pt-4">
+          <div hidden={thinking !== null} className="mt-4">
             <div className="-ml-5 flex flex-wrap gap-x-2 gap-y-1">
               <Button variant="quiet" pending={busy("pause")} onClick={() => leave("pause")}>
                 {busy("pause") ? "Pausing…" : "Pause and leave"}

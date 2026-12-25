@@ -1,4 +1,12 @@
-import { categories, categoryLimit, type Category, type Item, type Limits } from "./categories";
+import {
+  categoriesFor,
+  categoryLimit,
+  findItem,
+  FOUR_PARTS,
+  type Category,
+  type Item,
+  type Limits,
+} from "./categories";
 
 /** The rules of the interview. AI may draft a question, but only this code decides what is asked and when it ends. */
 
@@ -33,13 +41,25 @@ export type Interview = {
   /** Items missing here are open. */
   items: Record<string, ItemState>;
   skippedCategories: string[];
+  /** Categories, or since version 4 single items, that the client's words ruled out. */
   notApplicable: string[];
+  /** Minutes spent answering so far. Without it, the interview is not paced. */
+  minutes?: number;
 };
+
+/**
+ * Discovery should take about 15 minutes, review included. After `brief`, only what we
+ * must know is asked. After `last`, one question for each part that had none. Then it ends.
+ */
+export const PACE = { brief: 7, last: 10, end: 12 };
+/** Follow-ups in a row on one item. */
+const FOLLOW_UPS = 2;
 
 export type Target = { category: string; item: string; clarification: boolean };
 
 export const NEEDS_MORE: ItemState[] = ["partly", "unclear", "conflict"];
-const stateOf = (interview: Interview, item: Item) => interview.items[item.key] ?? "open";
+const stateOf = ({ items, notApplicable }: Interview, { key }: Item): ItemState =>
+  notApplicable.includes(key) ? "not_applicable" : (items[key] ?? "open");
 const isRelevant = ({ skippedCategories, notApplicable }: Interview, { key }: Category) =>
   !skippedCategories.includes(key) && !notApplicable.includes(key);
 
@@ -60,6 +80,9 @@ function targetIn(interview: Interview, category: Category): Target | null {
 
   const left = limits.total - asked.length;
   if (left < 1) return null;
+  const minutes = interview.minutes ?? 0;
+  if (minutes >= PACE.end || (minutes >= PACE.last && mine.length > 0)) return null;
+  const categories = categoriesFor(interview.version);
   // Later categories must each still get a question.
   const waiting = categories.filter(
     (other) =>
@@ -72,20 +95,40 @@ function targetIn(interview: Interview, category: Category): Target | null {
   ).length;
   if (mine.length > 0 && left - 1 < waiting) return null;
 
-  const mayClarify = mine.length - items.size < limits.clarifications;
+  const parts = interview.version >= FOUR_PARTS;
+  // Enough is enough: something useful is asked only in the place of something we must
+  // know that the client had already told us.
+  const usual = category.items.filter(
+    (item) => isRequired(interview, item) && stateOf(interview, item) !== "not_applicable",
+  ).length;
+  const extra = mine.length >= usual;
+  const last = asked.at(-1)?.item;
+  const run = asked.length - 1 - asked.findLastIndex(({ item }) => item !== last);
   const ready = category.items.filter((item) => {
     if (!isAsked(interview, item)) return false;
+    if (parts && !item.must && !items.has(item.key) && extra) return false;
     const state = stateOf(interview, item);
-    if (items.has(item.key)) return mayClarify && (state === "open" || NEEDS_MORE.includes(state));
+    if (items.has(item.key))
+      return (
+        mine.length - items.size < limits.clarifications &&
+        !(item.key === last && run > FOLLOW_UPS) &&
+        (state === "open" || NEEDS_MORE.includes(state))
+      );
     return state === "open" || NEEDS_MORE.includes(state);
   });
   // Finish what was started, then what we must learn, then what is useful. When few
   // questions are left, only what we must learn. Older sessions keep the order they had.
-  const essential = categories
+  const room = parts ? categoryLimit(limits, category.key) - mine.length : left;
+  const essential = (parts ? [category] : categories)
     .filter((other) => isRelevant(interview, other))
     .flatMap((other) => other.items)
-    .filter((item) => isRequired(interview, item) && stateOf(interview, item) === "open").length;
-  const crowded = interview.version >= 3 && left <= essential;
+    .filter(
+      // One that is asked again in simpler words keeps no place for itself.
+      (item) =>
+        isRequired(interview, item) && stateOf(interview, item) === "open" && !items.has(item.key),
+    ).length;
+  const crowded =
+    (interview.version >= 3 && essential > 0 && room <= essential) || minutes >= PACE.brief;
   const required = ready.find((item) => item.must && !items.has(item.key));
   const next = crowded
     ? required
@@ -100,6 +143,7 @@ function targetIn(interview: Interview, category: Category): Target | null {
  * backend picks one after it has judged the answer.
  */
 export function targets(interview: Interview): { stay: Target | null; move: Target | null } {
+  const categories = categoriesFor(interview.version);
   const last = interview.asked.at(-1)?.category;
   const at = categories.findIndex((category) => category.key === last);
   const others = [...categories.slice(at + 1), ...categories.slice(0, Math.max(at, 0))];
@@ -114,10 +158,18 @@ export function nextTarget(interview: Interview): Target | null {
   return stay ?? move;
 }
 
-export function preparedQuestion(target: Target) {
-  const item = categories.flatMap(({ items }) => items).find(({ key }) => key === target.item);
-  if (!item?.question) throw new Error(`No prepared question for ${target.item}`);
-  return item.question;
+/** The question we wrote ourselves, about the client's own project by name. */
+export function preparedQuestion(target: Pick<Target, "item">, name?: string | null) {
+  const question = findItem(target.item)?.question;
+  if (!question) throw new Error(`No prepared question for ${target.item}`);
+  const called = name?.trim();
+  return {
+    ...question,
+    // A very long name would drown the question.
+    text: question.text.replace("{name}", () =>
+      called && called.length <= 60 ? called : "your project",
+    ),
+  };
 }
 
 export type CategoryState =
@@ -154,13 +206,19 @@ export function categoryState(
 /** What the review must list as unresolved. "Doesn't apply" is an answer, so it is not here. */
 export function openPoints(interview: Interview) {
   const points = { unsure: [] as string[], unclear: [] as string[], notDiscussed: [] as string[] };
-  for (const category of categories) {
+  for (const category of categoriesFor(interview.version)) {
     if (interview.notApplicable.includes(category.key)) continue;
     for (const item of category.items) {
       const state = stateOf(interview, item);
       if (state === "unsure") points.unsure.push(item.key);
       else if (state === "unresolved" || NEEDS_MORE.includes(state)) points.unclear.push(item.key);
-      else if (isRequired(interview, item) && (state === "open" || state === "skipped"))
+      else if (
+        // Of the four parts, everything we never came to is named. Nothing is hidden.
+        (interview.version >= FOUR_PARTS
+          ? isAsked(interview, item)
+          : isRequired(interview, item)) &&
+        (state === "open" || state === "skipped")
+      )
         points.notDiscussed.push(item.key);
     }
   }
@@ -194,6 +252,8 @@ export const mayUsePrepared = (interview: Interview, target: Target) =>
 export const reopened = (interview: Interview): Interview => ({
   ...interview,
   skippedCategories: [],
+  // They chose to go on, so the clock no longer decides.
+  minutes: undefined,
   items: Object.fromEntries(
     Object.entries(interview.items).map(([key, state]) => [
       key,
@@ -204,10 +264,9 @@ export const reopened = (interview: Interview): Interview => ({
 
 /** What an admin adds when they reopen an interview. The database allows no other total. */
 export const extraLimits = (limits: Limits): Limits => ({
-  ...limits,
   total: limits.total + 5,
   // Without room in the categories, the extra questions could not be asked.
-  category: limits.category + 2,
+  category: limits.category && limits.category + 2,
   categories: Object.fromEntries(
     Object.entries(limits.categories ?? {}).map(([key, limit]) => [key, limit + 2]),
   ),
@@ -216,7 +275,7 @@ export const extraLimits = (limits: Limits): Limits => ({
 
 /** Progress for the client: where they are, not how well they answered. */
 export function progress(interview: Interview, current: string | null) {
-  return categories.map(({ key, title }) => {
+  return categoriesFor(interview.version).map(({ key, title }) => {
     const left = interview.skippedCategories.includes(key) || interview.notApplicable.includes(key);
     const asked = interview.asked.some((question) => question.category === key);
     const state =

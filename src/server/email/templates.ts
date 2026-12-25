@@ -86,9 +86,9 @@ export function signInEmail(link: string) {
 }
 
 /** Comes with the PDF. The document's name stays out of it, like in every other email. */
-export function documentEmail(link: string) {
+export function documentEmail(link: string, name: string) {
   return render({
-    subject: "Your product requirements document",
+    subject: `Your ${name}`,
     title: "Your document is ready",
     body: "Thank you for your payment. The PDF is attached. It says exactly what you approved, and you can hand it to the people who will build your product.",
     action: { label: "Open it in your account", href: link },

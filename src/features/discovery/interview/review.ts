@@ -2,7 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi } from "@/server/ai/ask";
-import { categories } from "./categories";
+import { categoriesFor } from "./categories";
 import type { Finding } from "./checks";
 import { NEEDS_MORE, openPoints, type Interview } from "./engine";
 import { conflictInstructions, conflictSchema, PROMPT_VERSION } from "./prompts";
@@ -59,7 +59,7 @@ export function missedAnswers({ questions, rules }: LoadedInterview, lines: Revi
 /** The review, topic by topic. Built by code from what is saved, without any new AI text. */
 export function reviewTopics(rules: Interview, lines: ReviewLine[]) {
   const open = openPoints(rules);
-  return categories
+  return categoriesFor(rules.version)
     .filter(({ key }) => !rules.notApplicable.includes(key))
     .map(({ key, title, items }) => {
       const mine = lines.filter(({ item }) => items.some((one) => one.key === item));

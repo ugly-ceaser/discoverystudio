@@ -1,27 +1,31 @@
 import { stageArt } from "./art";
-import { stages, type Category } from "./categories";
+import { firstStages, parts, type Category } from "./categories";
 
-/** The topic being discussed, large enough to keep one's place at a glance. */
-export function TopicBanner({ category }: { category: Category }) {
-  const Art = stageArt[stages.findIndex(({ title }) => title === category.stage)] ?? stageArt[0]!;
+/**
+ * What the question is about, large enough to keep one's place at a glance, and low
+ * enough to leave the question and its answers on the same screen.
+ */
+export function TopicBanner({ category, area }: { category: Category; area: string | null }) {
+  const at = area
+    ? parts.indexOf(category)
+    : firstStages.findIndex((stage) => stage === category.stage);
+  const Art = stageArt[at] ?? stageArt[0]!;
   return (
     <section
       aria-label="Topic"
-      className="bg-pine flex items-center justify-between gap-8 overflow-hidden rounded-md px-6 py-6 text-white sm:px-8 sm:py-8"
+      className="bg-pine flex items-center justify-between gap-6 overflow-hidden rounded-md px-5 py-4 text-white sm:px-7 sm:py-5"
     >
       {/* The key plays the entrance again for each new topic. */}
-      <div key={category.key} className="min-w-0">
-        <p className="text-sm font-semibold">{category.stage}</p>
-        <p className="question-in mt-1 text-[clamp(2.125rem,7.2cqi,4.25rem)] leading-[1.04] font-bold tracking-[-0.035em] text-balance">
-          {category.title}
+      <div key={area ?? category.key} className="min-w-0">
+        <p className="text-sm font-semibold">
+          {area ? `${category.stage}: ${category.title}` : category.stage}
         </p>
-        <p className="mt-3 max-w-xl leading-relaxed sm:text-lg">
-          <span className="font-semibold">What we hope to find:</span>{" "}
-          {category.find.charAt(0).toLowerCase() + category.find.slice(1)}
+        <p className="question-in mt-0.5 text-[clamp(1.625rem,5.4cqi,3rem)] leading-[1.08] font-bold tracking-[-0.03em] text-balance">
+          {area ?? category.title}
         </p>
       </div>
       {/* Green and white trade places, because the drawing sits on green here. */}
-      <Art className="hidden size-28 shrink-0 [--color-pine:#fff] [--color-white:#0f3d3e] @lg:block @3xl:size-40" />
+      <Art className="hidden size-20 shrink-0 [--color-pine:#fff] [--color-white:#0f3d3e] @lg:block @3xl:size-24" />
     </section>
   );
 }

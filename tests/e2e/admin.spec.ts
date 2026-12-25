@@ -81,7 +81,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await payFor(client);
   const { project } = await openedProject(client);
   const documents = async () =>
-    (await mailTo(email)).filter(({ Subject }) => Subject === "Your product requirements document");
+    (await mailTo(email)).filter(({ Subject }) => Subject === "Your Product Blueprint");
   await expect.poll(async () => (await documents()).length).toBe(1);
 
   const page = await asAdmin(browser);
@@ -197,7 +197,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
     .select("state, max_questions")
     .eq("project_id", project)
     .single();
-  expect(session).toEqual({ state: "review", max_questions: 45 });
+  expect(session).toEqual({ state: "review", max_questions: 25 });
   await menu.getByRole("link", { name: "Admin log" }).click();
   await expect(cell("The client wants to add something")).toBeVisible();
 
@@ -205,7 +205,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await client.goto(`/projects/${project}`);
   await button(client, "Answer more questions").click();
   await expect(
-    client.getByRole("textbox", { name: "Something else, or more detail" }),
+    client.getByRole("textbox", { name: "Something different, or more detail" }),
   ).toBeVisible();
   await client.goto(`/projects/${project}/document?version=1`);
   await expect(client.getByRole("link", { name: "Download the PDF" })).toBeVisible();

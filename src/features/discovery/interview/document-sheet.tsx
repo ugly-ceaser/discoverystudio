@@ -1,8 +1,10 @@
 import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { longDate } from "@/lib/date";
+import { BlueprintSheet } from "./blueprint-sheet";
 import {
   contentsOf,
+  documentName,
   factsOf,
   openReasons,
   sectionsIn,
@@ -209,6 +211,46 @@ function Block({
   }
 }
 
+/** The form of the versions that were approved before the Product Blueprint. */
+const Sections = ({
+  content,
+  approvedAt,
+  version,
+}: {
+  content: DocumentContent;
+  approvedAt: string | null;
+  version: number;
+}) =>
+  sectionsIn(content).map(({ id, heading, opens, lines, block, undecided }) => (
+    <Fragment key={id}>
+      {opens ? <p className="text-muted mt-16 -mb-6 font-semibold">{opens}</p> : null}
+      <section aria-labelledby={id} className="border-pine mt-12 border-t-2 pt-5">
+        <h2 id={id} className="scroll-mt-6 text-2xl @3xl:text-3xl">
+          {heading}
+        </h2>
+        {block ? (
+          <Block block={block} content={content} approvedAt={approvedAt} version={version} />
+        ) : null}
+        {lines.length > 0 ? (
+          <ul className="mt-4">
+            {lines.map((line) => (
+              <Line key={line.id} line={line} />
+            ))}
+          </ul>
+        ) : null}
+        {undecided ? (
+          <p className="mt-3 max-w-prose">
+            Still to be decided. See{" "}
+            <a href="#doc-open" className="text-pine underline underline-offset-4">
+              the unresolved questions
+            </a>
+            .
+          </p>
+        ) : null}
+      </section>
+    </Fragment>
+  ));
+
 export function DocumentSheet({
   content,
   version,
@@ -223,7 +265,7 @@ export function DocumentSheet({
   return (
     <article className="folded @container bg-white px-5 pt-9 pb-14 sm:px-10 2xl:px-16 2xl:pt-14">
       <div className="flex flex-wrap items-center gap-3 pr-8">
-        <p className="font-semibold">Product requirements document</p>
+        <p className="font-semibold">{documentName(content)}</p>
         {approvedAt ? (
           <Badge tone="confirmed">Approved {longDate(approvedAt)}</Badge>
         ) : (
@@ -240,35 +282,11 @@ export function DocumentSheet({
         ))}
       </dl>
 
-      {sectionsIn(content).map(({ id, heading, opens, lines, block, undecided }) => (
-        <Fragment key={id}>
-          {opens ? <p className="text-muted mt-16 -mb-6 font-semibold">{opens}</p> : null}
-          <section aria-labelledby={id} className="border-pine mt-12 border-t-2 pt-5">
-            <h2 id={id} className="scroll-mt-6 text-2xl @3xl:text-3xl">
-              {heading}
-            </h2>
-            {block ? (
-              <Block block={block} content={content} approvedAt={approvedAt} version={version} />
-            ) : null}
-            {lines.length > 0 ? (
-              <ul className="mt-4">
-                {lines.map((line) => (
-                  <Line key={line.id} line={line} />
-                ))}
-              </ul>
-            ) : null}
-            {undecided ? (
-              <p className="mt-3 max-w-prose">
-                Still to be decided. See{" "}
-                <a href="#doc-open" className="text-pine underline underline-offset-4">
-                  the unresolved questions
-                </a>
-                .
-              </p>
-            ) : null}
-          </section>
-        </Fragment>
-      ))}
+      {content.blueprint ? (
+        <BlueprintSheet content={content} blueprint={content.blueprint} />
+      ) : (
+        <Sections content={content} approvedAt={approvedAt} version={version} />
+      )}
     </article>
   );
 }

@@ -1,898 +1,496 @@
-import type { ProjectType } from "@/features/projects/schema";
+import { ask, type Category, type Item, type Limits, type PreparedQuestion } from "./checklist";
+import { firstCategories } from "./first-categories";
+
+export type { Category, Item, Limits } from "./checklist";
 
 /**
- * What an interview must learn, category by category. Every question names one of
- * these items, so asking the same thing in new words still counts as asking again.
- * Changing the items or limits? Raise INTERVIEW_VERSION: sessions keep the version they started with.
+ * What an interview must learn, in four parts. Every question names one of these areas,
+ * so asking the same thing in new words still counts as asking again.
+ * Changing the areas or limits? Raise INTERVIEW_VERSION: sessions keep the version they started with.
  */
-export const INTERVIEW_VERSION = 3;
+export const INTERVIEW_VERSION = 4;
+/** The first version with four parts. */
+export const FOUR_PARTS = 4;
 
-/** Saved with each session. The database enforces them too. */
-export const LIMITS = {
-  total: 40,
-  /** Each category, including clarifications. */
-  category: 5,
-  categories: { functionality: 8 } as Record<string, number>,
-  /** Questions about an item that was already asked about, for each category. */
+/** Saved with each session. The database enforces them too. They are maximums, not targets. */
+export const LIMITS: Limits = {
+  total: 20,
+  // There is no allowance outside the four parts.
+  category: 0,
+  categories: { definition: 4, scope: 5, functions: 8, done: 3 },
   clarifications: 2,
 };
-export type Limits = typeof LIMITS;
 
-export type PreparedQuestion = {
-  text: string;
-  /** What the question means, and why we ask, for someone who has never built software. */
-  why: string;
-  suggestions: string[];
-  /** What choosing each suggestion means, in the same order. */
-  details: string[];
-  /** Whether more than one suggestion can be true. */
-  multiple: boolean;
-};
-export type Item = {
-  key: string;
-  title: string;
-  /** Without it, the category is not sufficient. */
-  must: boolean;
-  /** Used when AI is off or its question is refused. Items without one are never asked. */
-  question?: PreparedQuestion;
-  /** The first version of the interview that asks about it. Earlier ones only listen for it. */
-  since?: number;
-  /** Asked only for these kinds of product. Without it, for all of them. */
-  types?: ProjectType[];
-};
-export type Category = {
-  key: string;
-  title: string;
-  stage: string;
-  /** Shown before discovery starts, and beside each question. */
-  asks: string;
-  find: string;
-  /** Whether AI may suggest skipping it, with evidence. The others matter to every project. */
-  canSkip: boolean;
-  items: Item[];
-};
-
-type Suggestion = [label: string, detail: string];
-const ask = (text: string, why: string, options: Suggestion[], multiple = true) => ({
-  text,
-  why,
-  suggestions: options.map(([label]) => label),
-  details: options.map(([, detail]) => detail),
-  multiple,
-});
-const must = (key: string, title: string, question: PreparedQuestion): Item => ({
+type More = Pick<Item, "canSkip" | "types">;
+const must = (
+  key: string,
+  title: string,
+  find: string,
+  question: PreparedQuestion,
+  more: More = {},
+): Item => ({ key, title, find, must: true, question, ...more });
+const useful = (
+  key: string,
+  title: string,
+  find: string,
+  question: PreparedQuestion,
+  more: More = {},
+): Item => ({ key, title, find, must: false, question, ...more });
+/** Never asked about. When the client mentions it, it has a place to go. */
+const heard = (key: string, title: string, find: string, more: More = {}): Item => ({
   key,
   title,
-  must: true,
-  question,
-});
-const useful = (key: string, title: string, question?: PreparedQuestion): Item => ({
-  key,
-  title,
+  find,
   must: false,
-  question,
+  ...more,
 });
 
-/** Added for the master PRD. Sessions that began before it keep their own questions. */
-const since3 = (item: Item, types?: ProjectType[]): Item => ({ ...item, since: 3, types });
-
-const BUSINESS = "Understanding the business";
-const PRODUCT = "Defining the product";
-const OPERATIONS = "Understanding operations";
-const LIMITS_STAGE = "Limits and requirements";
-
-export const categories: Category[] = [
+const parts: Category[] = [
   {
-    key: "business",
-    title: "Business overview",
-    stage: BUSINESS,
-    asks: "What do you do, and why build this now?",
-    find: "The setting your product has to work in, and what changed to make this the right time.",
+    key: "definition",
+    title: "What you’re building",
+    stage: "Part 1",
+    asks: "What is it, who needs it, and why does it matter?",
+    find: "Your business, the problem worth solving, and the people you are solving it for.",
     canSkip: false,
     items: [
       must(
-        "business.what",
-        "What the business does",
+        "definition.overview",
+        "Your business and your idea",
+        "What the business does, and what this product should do for it.",
         ask(
-          "What does your business or project do?",
-          "Tell us in a sentence or two what you offer, and to whom. It tells us the setting your product has to work in.",
+          "Could you tell us a little more about {name}, and what you’d like it to do?",
+          "Describe it as you would to a friend. It gives us the right starting point, so that every later question fits you.",
           [
-            ["We sell products", "People buy goods from you, online or in person."],
-            ["We provide a service", "People pay for your time, skill or help."],
-            ["We run a community or charity", "You bring people together or support a cause."],
-            ["It’s a new idea", "Nothing is running yet, and this would be the start."],
-          ],
-        ),
-      ),
-      must(
-        "business.why_now",
-        "Why now",
-        ask(
-          "Why do you want to build this now?",
-          "We’d like to know what changed or what is pushing you to start. It helps us focus on what matters most.",
-          [
-            ["We’re growing and need better tools", "What you use today can’t keep up."],
-            ["The way we work now causes problems", "Things get lost, take too long or go wrong."],
-            ["Customers keep asking for it", "People have told you they want this."],
-            ["We’re starting something new", "This is part of a new business or project."],
-          ],
-        ),
-      ),
-      useful("business.today", "How it works today"),
-      since3(
-        useful(
-          "business.people",
-          "Who decides and who is involved",
-          ask(
-            "Besides you, who has a say in this?",
-            "Think of anyone who must agree, pay for it or help while it is made. Knowing them early avoids surprises when something has to be approved.",
             [
-              ["Only me", "You make every decision yourself."],
-              ["A partner or manager", "Someone else has to agree before things go ahead."],
-              ["A team", "Several people give their opinion or do part of the work."],
-              ["Someone who pays for it", "An investor, sponsor or client has a say too."],
+              "It helps people buy or book from us",
+              "They choose something you offer and arrange to get it.",
             ],
-          ),
+            ["It tells people about what we do", "They read about you and know how to reach you."],
+            ["It helps us do our own work", "You or your team use it to stay organized."],
+            ["It brings people together", "People find, meet or help each other through it."],
+          ],
         ),
       ),
-    ],
-  },
-  {
-    key: "audience",
-    title: "Target audience",
-    stage: BUSINESS,
-    asks: "Who will use it, and what do they come to do?",
-    find: "Each kind of person, what they need to get done, and what they should not see or change.",
-    canSkip: false,
-    items: [
       must(
-        "audience.who",
-        "Who will use it",
+        "definition.problem",
+        "The problem to solve",
+        "How things work today, what goes wrong, and why now is the time to change it.",
         ask(
-          "Who will use it?",
-          "Think of everyone who will open it, including people on your side. Each kind of person may need different things from it.",
+          "What is hardest about the way things work today, that {name} should make easier?",
+          "Think of what takes too long, goes wrong or puts people off. The first version should fix what bothers you most.",
           [
-            ["Customers", "People who buy from you or use your service."],
-            ["Our own staff", "People who work for you and use it to do their job."],
-            ["Managers or owners", "People who check results and make decisions."],
+            ["Too much is done by hand", "People spend hours on small, repeated tasks."],
+            [
+              "People can’t easily find or reach us",
+              "Those who want what you offer don’t get to you.",
+            ],
+            ["Things get lost or mixed up", "Details are written down wrong or forgotten."],
+            ["There is nothing like this yet", "The need is there, but people have to do without."],
+          ],
+        ),
+      ),
+      must(
+        "definition.audience",
+        "The people who will use it",
+        "Each kind of person who uses it, and what they come for.",
+        ask(
+          "Who do you picture using {name}, and what do they come for?",
+          "Think of everyone who will open it, including people on your side. Different people often need different things from it.",
+          [
+            ["Our customers", "People who buy from you or use your service."],
+            ["People who don’t know us yet", "They are looking around and still have to decide."],
+            ["Our own team", "People who work with you and use it for their job."],
             ["Partners or suppliers", "Other businesses you work with."],
           ],
         ),
       ),
-      must(
-        "audience.needs",
-        "What each group needs",
+      useful(
+        "definition.vision",
+        "What should be better",
+        "The change the client hopes for once it is running well.",
         ask(
-          "What does each kind of person come to do?",
-          "For each group, tell us the main thing they want to get done. It shows us what each person must be able to finish.",
+          "Imagine {name} has been running well for a year. What is different for you?",
+          "Picture an ordinary day once it works the way you hope. It gives everyone who builds it the same goal.",
           [
-            ["Find information", "They look something up and leave."],
-            ["Buy or book something", "They choose something and pay for it or reserve it."],
-            ["Manage work or orders", "They keep track of what has to be done."],
-            ["Talk to someone", "They want to ask a question or get help."],
+            ["We reach more people", "More people know you and come to you."],
+            ["We save time", "Routine work takes less of your day."],
+            ["People are happier with us", "Dealing with you is easier than before."],
+            ["Fewer things go wrong", "Less has to be corrected or done again."],
           ],
         ),
       ),
       useful(
-        "audience.access",
-        "What each group must not see or change",
+        "definition.metrics",
+        "How you’ll know it works",
+        "What the client would count or check to see whether it was worth it.",
         ask(
-          "Is there anything some people should not be able to see or change?",
-          "Some information may be only for certain people. This decides who gets which kind of access.",
+          "What would you look at after a few months to tell whether {name} was worth it?",
+          "Something you could count or check is enough. It lets you compare before and after instead of guessing.",
           [
-            [
-              "Customers see only their own details",
-              "One customer can never see another customer’s information.",
-            ],
-            [
-              "Staff can’t see money or reports",
-              "Income and results stay with the people in charge.",
-            ],
-            [
-              "Only managers can change settings",
-              "Others can use it, but not change how it works.",
-            ],
-            ["Everyone can see everything", "Nothing needs to be hidden from anyone."],
+            ["How many people use it", "You count who comes and how often they return."],
+            ["How much it brings in", "You compare sales, bookings or requests."],
+            ["How much time it saves", "You look at how long the same work takes."],
+            ["What people say about it", "You listen to comments and complaints."],
           ],
         ),
       ),
-      since3(
-        must(
-          "audience.numbers",
-          "How many people, and the busiest moments",
-          ask(
-            "About how many people might use it on your busiest day?",
-            "A rough guess is enough, such as a busy Saturday or the start of term. It tells us how much it must handle without slowing down.",
-            [
-              ["Fewer than 50", "A small group, such as a team or regular customers."],
-              ["Hundreds", "A busy shop, school or clinic."],
-              ["Thousands", "Many people across a city or a country."],
-              ["A few now, many more later", "It starts small, and you expect it to grow."],
-            ],
-            false,
-          ),
+      useful(
+        "definition.roles",
+        "Who is involved",
+        "Who decides, who looks after it, and who may see or change what.",
+        ask(
+          "Once {name} is running, who will look after it, and who else has a say?",
+          "Think of who keeps it up to date and who must agree to changes. It shows who needs to see or change what.",
+          [
+            ["Only me", "You look after it and make every decision."],
+            ["Someone on my team", "One person on your side takes care of it."],
+            ["Several people", "Each person looks after their own part."],
+            ["Someone outside the business", "Another person or company does it for you."],
+          ],
         ),
       ),
     ],
   },
   {
-    key: "goals",
-    title: "Goals and objectives",
-    stage: BUSINESS,
-    asks: "What goes wrong today, and what should be better?",
-    find: "The one problem worth solving first, and the result you want.",
+    key: "scope",
+    title: "How people will use it",
+    stage: "Part 2",
+    asks: "What should be in it, and what is it like to use?",
+    find: "What belongs in the first version, what can wait, and how it should look and feel.",
     canSkip: false,
     items: [
       must(
-        "goals.problem",
-        "The main problem",
+        "scope.journeys",
+        "A typical visit, start to finish",
+        "How people arrive, what they do step by step, and how it ends for them.",
         ask(
-          "What is the main problem you want this to solve?",
-          "Think of what goes wrong or takes too much effort today. The first version should fix the thing that matters most.",
+          "Picture someone opening {name} for the first time. What happens, from start to finish?",
+          "Walk us through it in the order you see it. Going step by step brings up the parts that are easy to forget.",
           [
-            ["Too much work is done by hand", "People spend hours on tasks a computer could do."],
-            ["Customers can’t find or reach us", "People who want your help don’t get to you."],
-            ["Mistakes or lost information", "Details are written down wrong or go missing."],
-            ["We’re losing sales", "People give up or go somewhere else."],
+            ["They look around and then contact us", "The visit ends with a message or a call."],
+            ["They choose something and arrange to get it", "Everything is settled in one visit."],
+            ["They fill something in and wait for a reply", "Someone on your side answers later."],
+            ["They come back to it often", "It is part of their day or week."],
           ],
         ),
       ),
       must(
-        "goals.result",
-        "The wanted result",
+        "scope.releases",
+        "What the first version needs",
+        "What must be there on the first day, and what can come later.",
         ask(
-          "If it works well, what will be different?",
-          "Imagine it has been running for six months. It gives everyone the same picture of success.",
+          "If {name} could do only a few things on its first day, which ones must be there?",
+          "Name what you could not open without, and what could follow later. A smaller start is ready sooner and costs less.",
           [
-            ["More sales or bookings", "More people buy from you or reserve a place."],
-            ["Less time on routine work", "Your team has more time for other things."],
-            ["Happier customers", "People find it easier to deal with you."],
-            ["Fewer mistakes", "Less has to be corrected or done again."],
-          ],
-        ),
-      ),
-      since3(
-        must(
-          "goals.measure",
-          "How success is measured",
-          ask(
-            "What would you check to know that it is working?",
-            "Think of something you could count or look up each month. It gives everyone the same way to tell whether it was worth building.",
-            [
-              ["Number of sales or bookings", "You compare how many come in before and after."],
-              ["Time saved", "You look at how long a task takes your team."],
-              ["Number of people using it", "You count how many come and how often they return."],
-              ["Fewer complaints or mistakes", "You keep track of what goes wrong."],
-            ],
-          ),
-        ),
-      ),
-    ],
-  },
-  {
-    key: "functionality",
-    title: "Functionality",
-    stage: PRODUCT,
-    asks: "What must people be able to do with it?",
-    find: "Every action the product has to support, and which ones you need on day one.",
-    canSkip: false,
-    items: [
-      must(
-        "functionality.actions",
-        "The main actions",
-        ask(
-          "What must people be able to do with it?",
-          "List the things people should be able to do, such as search, order or send a message. These become the main features of your product.",
-          [
-            ["Create an account and sign in", "People get their own private area."],
-            ["Browse or search", "People look through what you offer."],
-            ["Order, book or pay", "People complete a purchase or reservation."],
-            ["Send a message or request", "People contact you or ask for something."],
-            [
-              "Follow the progress of something",
-              "People can see how far along an order or request is.",
-            ],
-          ],
-        ),
-      ),
-      must(
-        "functionality.journey",
-        "The most important action, step by step",
-        ask(
-          "Think of the most important thing people will do. What happens from start to finish?",
-          "Describe each step in order, from opening it to being done. Walking through it shows the steps that are easy to miss.",
-          [
-            ["They choose, pay and get a confirmation", "Everything is finished in one visit."],
-            [
-              "They send a request and we reply",
-              "Someone on your side answers before it goes further.",
-            ],
-            [
-              "They book a time and get a reminder",
-              "They pick a free moment and hear from you before it.",
-            ],
-          ],
-        ),
-      ),
-      must(
-        "functionality.day_one",
-        "Needed on day one",
-        ask(
-          "What must the first version have on day one?",
-          "Not everything has to be ready at once. Knowing what can’t be missing keeps the first version small enough to finish.",
-          [
-            ["Only the most important action", "One thing works well, and the rest follows later."],
-            ["Everything we have talked about", "You don’t want to launch until it is all there."],
-            [
-              "Whatever is quickest to launch",
-              "An early start matters more than a full set of features.",
-            ],
-          ],
-          false,
-        ),
-      ),
-      useful(
-        "functionality.problems",
-        "What happens when things go wrong",
-        ask(
-          "What could go wrong along the way, and what should happen then?",
-          "Think of moments when things don’t go as planned. Planning for them now avoids surprises later.",
-          [
-            ["A payment fails", "The money doesn’t arrive, so the person has to try again."],
-            [
-              "Someone cancels or changes their mind",
-              "A booking or order has to be undone or moved.",
-            ],
-            [
-              "Something is sold out or fully booked",
-              "People want something that isn’t available.",
-            ],
-            ["Someone enters the wrong details", "A mistake has to be spotted and corrected."],
-          ],
-        ),
-      ),
-      useful(
-        "functionality.later",
-        "What can wait",
-        ask(
-          "What can wait until later, or be left out?",
-          "These are things you’d like but could live without at first. Agreeing what to leave out is as useful as agreeing what to build.",
-          [
-            ["A mobile app", "People use a website first, and an app comes later."],
-            ["Reports", "You can manage without charts and totals at first."],
-            ["More languages", "One language is enough to begin with."],
-            ["Nothing can wait", "Everything you described is needed from the start."],
-          ],
-        ),
-      ),
-      since3(
-        useful(
-          "functionality.phone",
-          "What the app uses on the phone",
-          ask(
-            "Should the app use anything that is built into the phone?",
-            "Phones have a camera, a map position and pop-up messages that an app can use. Each one makes some things easier, and people will be asked to allow it.",
-            [
-              ["The camera", "People take photos or scan something."],
-              ["Where the person is", "It shows what is nearby or follows a delivery."],
-              ["Pop-up messages", "A short message appears even when the app is closed."],
-              ["Fingerprint or face", "People open it quickly without typing anything."],
-              ["None of these", "It only needs the screen and the internet."],
-            ],
-          ),
-        ),
-        ["mobile_app"],
-      ),
-    ],
-  },
-  {
-    key: "experience",
-    title: "User experience and journey",
-    stage: PRODUCT,
-    asks: "How will people find it and get started?",
-    find: "The path from first visit to getting something done, and whether people need an account.",
-    canSkip: true,
-    items: [
-      must(
-        "experience.start",
-        "How people arrive and get started",
-        ask(
-          "How will people find it and get started?",
-          "Tell us where people come from and what they see first. The first minute decides whether people stay.",
-          [
-            ["From a search or social media", "They come across it online and don’t know you yet."],
-            ["From a link we send them", "You invite them by email or message."],
-            ["From our existing website", "They already visit your site and continue from there."],
-            ["We’ll show them in person", "You or your staff help them the first time."],
-          ],
-        ),
-      ),
-      must(
-        "experience.accounts",
-        "Accounts or no accounts",
-        ask(
-          "Should people need an account to use it?",
-          "An account means signing up and signing in. It protects private details, but adds a step for new people.",
-          [
-            ["Yes, for everything", "Nobody can use it without signing in."],
-            [
-              "Only to buy, book or save something",
-              "Anyone can look around, and signs in when it matters.",
-            ],
-            ["No, anyone can use it", "People never have to sign up."],
-            ["Only our staff need accounts", "Visitors use it freely, and your team signs in."],
-          ],
-          false,
-        ),
-      ),
-      since3(
-        must(
-          "experience.devices",
-          "Devices",
-          ask(
-            "Will people mostly use it on a phone or on a computer?",
-            "Think of where they are when they need it, such as at a desk or on the road. It decides which screens we plan first.",
-            [
-              ["Mostly on a phone", "People are on the move or have no computer near."],
-              ["Mostly on a computer", "People sit at a desk and work with it longer."],
-              ["Both, about equally", "It must be just as easy on a small and a large screen."],
-              [
-                "On a tablet or a shared screen",
-                "Such as at a counter, in a shop or in a classroom.",
-              ],
-            ],
-          ),
-        ),
-        ["website", "web_app", "not_sure"],
-      ),
-      since3(
-        must(
-          "experience.phones",
-          "Kinds of phone",
-          ask(
-            "Which phones should the app work on?",
-            "Most phones are either an iPhone or an Android phone, such as Samsung or Tecno. Each kind has its own app store, so this affects the work and the cost.",
-            [
-              ["Both kinds", "Nearly everyone can use it."],
-              ["Android first", "More common in many countries, with iPhone later."],
-              ["iPhone first", "Best when most of your people have an iPhone."],
-            ],
-            false,
-          ),
-        ),
-        ["mobile_app"],
-      ),
-      since3(
-        useful(
-          "experience.offline",
-          "Use without internet",
-          ask(
-            "What should people still be able to do when they have no internet?",
-            "Think of places with a weak signal, such as on the road or in a basement. Working without internet takes extra planning, so it helps to know what matters.",
-            [
-              ["Nothing, they can wait", "The app tells them there is no connection."],
-              ["Read what they saw before", "Things they opened earlier are still there."],
-              ["Keep working", "What they fill in is sent once the internet is back."],
-            ],
-            false,
-          ),
-        ),
-        ["mobile_app"],
-      ),
-      since3(
-        useful(
-          "experience.found",
-          "How people find the website",
-          ask(
-            "What would someone type into a search engine when they need you?",
-            "Think of the words a customer would use, not the name of your business. It helps us plan pages that people can find.",
-            [
-              ["What we offer", "Such as a product or service you sell."],
-              ["What we offer and our area", "Such as a service together with your city."],
-              ["Our name", "People already know you and look you up."],
-              ["Finding us that way doesn’t matter", "People will come from somewhere else."],
-            ],
-          ),
-        ),
-        ["website"],
-      ),
-      useful("experience.accessibility", "Accessibility needs"),
-    ],
-  },
-  {
-    key: "design",
-    title: "Design and branding",
-    stage: PRODUCT,
-    asks: "How should it look and feel?",
-    find: "The branding you already have, and the style you want.",
-    canSkip: true,
-    items: [
-      must(
-        "design.brand",
-        "Existing brand",
-        ask(
-          "Do you already have a logo, colors or other branding?",
-          "Branding is what makes people recognize you, such as a logo, colors or lettering. It tells us whether to follow a style or create one.",
-          [
-            ["Yes, all of it", "You have a logo, colors and a style to follow."],
-            ["Only a logo", "The rest of the style still has to be chosen."],
-            [
-              "Yes, but we want to change it",
-              "You have branding, and this is a chance to renew it.",
-            ],
-            ["No, we need something new", "You are starting without a logo or style."],
+            ["Only the most important thing", "One thing works well, and the rest follows."],
+            ["Everything we’ve talked about", "You’d rather wait until it is all there."],
+            ["Whatever is ready soonest", "An early start matters more than a full set."],
           ],
           false,
         ),
       ),
       must(
-        "design.tone",
-        "Look and tone",
+        "scope.design",
+        "How it looks and feels",
+        "The logo, colors or style the client has, and the impression it should give.",
         ask(
-          "How should it look and feel?",
-          "Think of the impression people should get when they open it. A few words here guide every screen.",
+          "How should {name} feel to someone who sees it for the first time?",
+          "A few words are enough, and tell us if you already have a logo or colors. It guides every screen that gets designed.",
           [
             ["Simple and calm", "Plenty of space and few distractions."],
-            ["Bold and energetic", "Strong colors that stand out."],
-            ["Friendly and warm", "Relaxed and welcoming, like talking to a person."],
-            ["Serious and professional", "Formal, so people feel they are in good hands."],
+            ["Bold and lively", "Strong colors that stand out."],
+            ["Warm and friendly", "Relaxed, like talking to a person."],
+            ["Serious and professional", "People feel they are in good hands."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+      useful(
+        "scope.content",
+        "Words, pictures and languages",
+        "What people read or look at, who supplies it, and in which languages.",
+        ask(
+          "What will people read or look at in {name}, and who will provide it?",
+          "Think of descriptions, photos, prices or documents. Something has to be there on the first day, so it helps to know who prepares it.",
+          [
+            ["We have it ready", "It can be used as it is."],
+            ["We have some of it", "Part of it still has to be written or collected."],
+            ["We need help making it", "Someone has to write or photograph it for you."],
+            ["The people who use it add it", "They fill it with their own information."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+      useful(
+        "scope.structure",
+        "The pages or screens",
+        "The main pages or screens, and what stands on each.",
+        ask(
+          "Which pages do you see {name} having?",
+          "A page is one screen with its own subject. The list shows how big the website will be.",
+          [
+            ["A first page that says who you are", "People see at once what you offer."],
+            ["A page about what you offer", "Each product or service, with its details."],
+            ["A page about you", "Your story and the people behind it."],
+            ["A page to reach you", "How to contact you, and where you are."],
+          ],
+        ),
+        { canSkip: true, types: ["website"] },
+      ),
+      useful(
+        "scope.product",
+        "What it covers",
+        "What the product as a whole includes, and where it stops.",
+        ask(
+          "Is there anything else you would want people to be able to do with {name}?",
+          "This is the moment to add what hasn’t come up yet. It keeps something important from being discovered too late.",
+          [
+            ["No, that’s all of it", "What you’ve described is the whole idea."],
+            ["Yes, something small", "Write it below in a few words."],
+            ["Yes, something important", "Tell us below what we have missed."],
+          ],
+          false,
+        ),
+      ),
+      useful(
+        "scope.excluded",
+        "What to leave out",
+        "What the product should deliberately not do.",
+        ask(
+          "Is there anything {name} should definitely not do?",
+          "Some ideas sound good but don’t belong. Agreeing what to leave out is as useful as agreeing what to build.",
+          [
+            ["Nothing comes to mind", "That’s fine, and you can add it later."],
+            ["Yes, for now", "It may come later, but not in the first version."],
+            ["Yes, and it should stay that way", "It doesn’t fit what you want this to be."],
+          ],
+          false,
+        ),
+      ),
+      heard("scope.flows", "How people move around", "How people get from one part to another.", {
+        canSkip: true,
+      }),
+      heard(
+        "scope.devices",
+        "Phones, computers and other devices",
+        "Where people use it, only if the client mentions it.",
+      ),
+      heard(
+        "scope.limits",
+        "Dates, budget and other limits",
+        "Deadlines, money or things that must be ready first, only if the client mentions them.",
+      ),
+    ],
+  },
+  {
+    key: "functions",
+    title: "What it must do",
+    stage: "Part 3",
+    asks: "What can people do with it, and what happens when they do?",
+    find: "Each thing it has to do, the rules behind it, and what happens when something goes wrong.",
+    canSkip: false,
+    items: [
+      must(
+        "functions.features",
+        "The main things it does",
+        "Every significant thing people can do with it, and who does it.",
+        ask(
+          "What would you like people to be able to do with {name}?",
+          "List whatever comes to mind, big or small. These become the main parts of your product.",
+          [
+            ["Look something up", "They find information without having to ask."],
+            ["Choose and arrange something", "They pick what they want and settle the details."],
+            ["Send a message or request", "They ask for something and hear back."],
+            ["Keep track of something", "They see how far along it is."],
+          ],
+        ),
+      ),
+      must(
+        "functions.behaviour",
+        "How the main thing works",
+        "For each main thing: what starts it, what the person fills in or chooses, and what they see.",
+        ask(
+          "Take the most important thing people do in {name}. How do you imagine it working?",
+          "Tell us what they press, choose or fill in, and what they see. The more we know here, the less a builder has to guess.",
+          [
+            ["It takes one quick step", "They tap or send something and are done."],
+            ["It takes a few steps", "They answer or choose a few things in order."],
+            ["Someone helps them with it", "A person on your side is part of it."],
+          ],
+        ),
+      ),
+      must(
+        "functions.responses",
+        "What happens next",
+        "What the product and the team do after someone acts, and how it ends.",
+        ask(
+          "Once someone has done that in {name}, what should happen next?",
+          "Think of both sides: what the person sees, and what you or your team do. It makes sure nothing is left hanging.",
+          [
+            ["They see that it worked", "A short message confirms it."],
+            ["We look at it first", "Someone on your side checks it before it goes on."],
+            ["It is passed to the right person", "Someone on your team picks it up."],
+            ["Nothing more is needed", "It is finished at that moment."],
+          ],
+        ),
+      ),
+      must(
+        "functions.rules",
+        "Rules and conditions",
+        "What is allowed, when and for whom, including limits, prices and approvals.",
+        ask(
+          "Are there any rules {name} has to follow, such as who may do something or when?",
+          "Every business has a few, like opening hours or who must agree. Written down now, they are built in from the start.",
+          [
+            ["Only at certain times", "Such as opening hours, or a day in advance."],
+            ["Only for certain people", "Some things are not for everyone."],
+            ["Someone has to approve it", "It waits until a person says yes."],
+            ["No special rules", "Anyone can do it at any time."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+      must(
+        "functions.data",
+        "Information it keeps",
+        "What it has to remember, and which of it is private.",
+        ask(
+          "What does {name} need to remember, and is any of it private?",
+          "Think of names, dates, choices or files that must still be there tomorrow. Private details need extra care.",
+          [
+            ["Names and contact details", "Such as phone numbers, emails and addresses."],
+            ["What people asked for or did", "Such as past requests, and when they were made."],
+            ["Sensitive details", "Things only a few people may ever see."],
+            ["Nothing about people", "It only shows information you put there."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+      must(
+        "functions.exceptions",
+        "When things don’t go to plan",
+        "What can go wrong or change, and what should happen then.",
+        ask(
+          "What could go wrong or change along the way in {name}, and what should happen then?",
+          "Think of the moments that cause trouble today. Deciding now saves people from getting stuck later.",
+          [
+            ["Someone changes their mind", "What they arranged has to be changed or undone."],
+            ["Someone makes a mistake", "Wrong details have to be spotted and corrected."],
+            ["Something isn’t available", "People want what you can’t offer right then."],
+            ["Someone doesn’t reply or show up", "It stays open until somebody acts."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+      useful(
+        "functions.connections",
+        "Messages and other services",
+        "Which messages it sends and to whom, and which other services it works with.",
+        ask(
+          "Should {name} let anyone know when something happens, or work with something you already use?",
+          "For example, a message when something changes, or a calendar you already keep. Each one has to be planned.",
+          [
+            ["Send a message to the person", "They hear when something is received or changes."],
+            ["Send a message to us", "Your team knows at once when there is work."],
+            ["Work with something we already use", "Write below what it is."],
+            ["No, neither", "People look for themselves, and it works on its own."],
+          ],
+        ),
+        { canSkip: true },
+      ),
+    ],
+  },
+  {
+    key: "done",
+    title: "When it’s finished",
+    stage: "Part 4",
+    asks: "How will you know that it works as it should?",
+    find: "What you expect to see when it is right, so that nobody has to argue about it later.",
+    canSkip: false,
+    items: [
+      must(
+        "done.outcomes",
+        "What you expect to see",
+        "The result people should get when the main things work.",
+        ask(
+          "When {name} works the way you want, what should people be able to finish without any help?",
+          "Think of the result, not of how it is made. It tells the builders what they are really promising you.",
+          [
+            [
+              "The most important thing, from start to end",
+              "Nobody has to call or ask how it goes.",
+            ],
+            ["Everything we described", "Each part works by itself on the first day."],
+            ["Our own work behind it", "Your team can do its part without help too."],
+          ],
+        ),
+      ),
+      must(
+        "done.acceptance",
+        "What you’d try out first",
+        "What the client would do to check that a feature works, and what they must then see.",
+        ask(
+          "Before you say yes to {name}, what would you try yourself, and what should you see?",
+          "Imagine it is handed to you today. Your own test is the fairest way to agree that something works.",
+          [
+            ["I’d go through it as a customer would", "You do what they do and look at each step."],
+            ["I’d check what reaches us", "You look at what arrives on your side."],
+            ["I’d make a mistake on purpose", "You see whether it helps you put it right."],
+            ["I’d ask someone else to try it", "You watch where they get stuck."],
           ],
         ),
       ),
       useful(
-        "design.examples",
-        "Examples liked or disliked",
+        "done.completion",
+        "When you’d call it finished",
+        "What must be true before the client calls the product, or a feature, complete.",
         ask(
-          "Is there a website or app whose look you like, or one you don’t?",
-          "It can be from any kind of business. An example often says more than a description.",
+          "What has to be in place before you would call {name} finished?",
+          "It can be about the product, or about things around it. A clear finish line avoids surprises at the end.",
           [
-            ["I like one, and I’ll name it", "Write its name below, and what you like about it."],
-            ["I dislike one, and I’ll name it", "Write its name below, and what bothers you."],
-            ["No example comes to mind", "That’s fine, and we’ll go by your other answers."],
-          ],
-        ),
-      ),
-    ],
-  },
-  {
-    key: "content",
-    title: "Content and information",
-    stage: PRODUCT,
-    asks: "What will it show or keep?",
-    find: "The records, words and pictures involved, and where they come from.",
-    canSkip: false,
-    items: [
-      must(
-        "content.what",
-        "What it shows or stores",
-        ask(
-          "What information will it show or keep?",
-          "Think of what people will read or look at, and what has to be remembered. It tells us what has to be stored, and what someone has to write or supply.",
-          [
-            ["Products and prices", "A list of what you offer and what it costs."],
-            ["Customer details", "Names, contact details and history."],
-            ["Orders or bookings", "What people asked for, and when."],
-            ["Articles, photos or videos", "Things to read or watch."],
-            ["Documents", "Files that people upload or download."],
-          ],
-        ),
-      ),
-      since3(
-        useful(
-          "content.source",
-          "Who supplies it",
-          ask(
-            "Who will supply the words, pictures and other information?",
-            "Something has to be there on the first day, such as descriptions, prices or photos. Missing content is a common reason for a late start.",
             [
-              ["We have it ready", "It can be used as it is."],
-              ["We have some of it", "Part of it still has to be written or collected."],
-              ["We need help making it", "Someone has to write or photograph it for you."],
-              ["The people who use it add it", "They fill it with their own information."],
+              "Everything for the first day works",
+              "What you named for the first version is there.",
             ],
-          ),
-        ),
-      ),
-      since3(
-        must(
-          "content.pages",
-          "Pages",
-          ask(
-            "Which pages should the website have?",
-            "A page is one screen with its own subject, such as prices or contact. The list shows how big the website will be.",
-            [
-              ["Home", "The first page, which says who you are."],
-              ["About us", "Your story and the people behind it."],
-              ["What we offer", "Your products or services, with details."],
-              ["Contact", "How to reach you, and where you are."],
-              ["News or articles", "Something new to read from time to time."],
-            ],
-          ),
-        ),
-        ["website"],
-      ),
-      useful("content.languages", "Languages"),
-    ],
-  },
-  {
-    key: "operations",
-    title: "Operations and workflows",
-    stage: OPERATIONS,
-    asks: "What happens behind the scenes?",
-    find: "The steps you or your team take when something new comes in.",
-    canSkip: true,
-    items: [
-      must(
-        "operations.steps",
-        "What staff do",
-        ask(
-          "When a new order, booking or request comes in, what do you or your team do?",
-          "Describe what happens on your side after someone uses it. The product has to fit the way you really work.",
-          [
-            ["Someone checks and approves it", "A person looks at it before anything happens."],
-            ["It goes to a certain person", "The right team member picks it up."],
-            ["We prepare and deliver it", "Your team makes, packs or carries out what was asked."],
-            ["Nothing, it should be automatic", "It is handled without anyone on your team."],
+            ["Our own information is in it", "Your words, pictures and lists are in place."],
+            ["Our team knows how to use it", "Everyone who works with it has been shown."],
+            ["Real people have tried it", "A few of them used it, and it went well."],
           ],
-        ),
-      ),
-      useful("operations.approvals", "Approvals"),
-      since3(
-        must(
-          "operations.messages",
-          "Messages sent",
-          ask(
-            "When should it send someone a message?",
-            "For example, to say that something was received, changed or is coming up. It tells us which messages to plan, and who gets them.",
-            [
-              ["When something is received", "The person knows that it arrived safely."],
-              ["Before an appointment or date", "A reminder, so that nobody forgets."],
-              ["When something changes", "Such as a new time, a delay or a cancellation."],
-              ["When our team must do something", "Your staff hear about new work at once."],
-              ["It doesn’t need to send any", "People look for themselves."],
-            ],
-          ),
-        ),
-      ),
-      since3(
-        useful(
-          "operations.import",
-          "Information to bring over",
-          ask(
-            "Do you already keep information somewhere that should be brought over?",
-            "For example, a list of customers in a spreadsheet, in another program or on paper. Moving it takes time, so it has to be part of the plan.",
-            [
-              ["In a spreadsheet", "Such as a customer or stock list."],
-              ["In another program", "You use something else today and want to replace it."],
-              ["On paper", "Someone would have to type it in."],
-              ["No, we start empty", "There is nothing to move."],
-            ],
-          ),
-        ),
-        ["web_app"],
-      ),
-    ],
-  },
-  {
-    key: "payments",
-    title: "Payments and other services",
-    stage: OPERATIONS,
-    asks: "Will people pay, and what must it connect to?",
-    find: "How money is taken, if at all, and the tools it has to work with.",
-    canSkip: true,
-    items: [
-      must(
-        "payments.taken",
-        "Whether money is taken",
-        ask(
-          "Will people pay through it?",
-          "This is about money moving through the product itself, not about what it costs to build. Payments add rules and costs, so it helps to know early.",
-          [
-            ["Yes, one payment at a time", "People pay for each purchase or booking."],
-            ["Yes, a regular subscription", "People pay the same amount every month or year."],
-            ["No, they pay another way", "You take payment in person, by transfer or by invoice."],
-            ["No money is involved", "Using it is free and nothing is sold."],
-          ],
-          false,
-        ),
-      ),
-      must(
-        "payments.services",
-        "Tools it must connect to",
-        ask(
-          "Which other tools does it need to work with?",
-          "These are programs you already use that should share information with it. Each connection has to be planned and tested.",
-          [
-            ["Email or text messages", "It sends messages to people by itself."],
-            ["A calendar", "Bookings appear in the calendar you already use."],
-            ["Accounting software", "Sales and invoices go into your bookkeeping."],
-            ["Maps or delivery", "It shows places or arranges deliveries."],
-            ["None", "It works on its own."],
-          ],
-        ),
-      ),
-      useful("payments.refunds", "Refunds"),
-      useful("payments.provider", "Provider already used"),
-    ],
-  },
-  {
-    key: "administration",
-    title: "Administration and management",
-    stage: OPERATIONS,
-    asks: "Who will look after it?",
-    find: "Who runs it day to day, and what they can change without a developer.",
-    canSkip: true,
-    items: [
-      must(
-        "administration.who",
-        "Who manages it",
-        ask(
-          "Who will look after it once it’s running?",
-          "Someone has to keep information up to date and help when there’s a problem. It decides how simple the management screens must be.",
-          [
-            ["Me", "You will manage it yourself."],
-            ["Someone on my team", "One person on your side takes care of it."],
-            ["Several people with different jobs", "Each person manages their own part."],
-            ["An outside company", "You pay someone else to manage it."],
-          ],
-        ),
-      ),
-      must(
-        "administration.changes",
-        "What they must change",
-        ask(
-          "What should they be able to change without a developer?",
-          "A developer is the person who builds it. Anything you can’t change yourself may need one later.",
-          [
-            ["Text and pictures", "The words and images people see."],
-            ["Products and prices", "What you offer and what it costs."],
-            ["Orders or bookings", "Moving, correcting or canceling them."],
-            ["People’s accounts", "Adding, helping or removing people who use it."],
-          ],
-        ),
-      ),
-      since3(
-        useful(
-          "administration.reports",
-          "Reports",
-          ask(
-            "What would you like to be able to see at a glance?",
-            "Imagine opening it on a Monday morning to see how things are going. It tells us which totals and lists to prepare for you.",
-            [
-              ["How much came in", "Sales, bookings or requests in a week or month."],
-              ["What still has to be done", "Work that is waiting for someone."],
-              ["Who uses it", "How many people come, and how often."],
-              ["Nothing for now", "You can manage without overviews at first."],
-            ],
-          ),
-        ),
-      ),
-    ],
-  },
-  {
-    key: "security",
-    title: "Security and privacy",
-    stage: LIMITS_STAGE,
-    asks: "What is private, and who may see it?",
-    find: "The information that needs protecting, and who should have access.",
-    canSkip: false,
-    items: [
-      must(
-        "security.private",
-        "Private information held",
-        ask(
-          "Will it hold any private information?",
-          "This means anything people would not want strangers to see. Private information needs extra protection.",
-          [
-            ["Names and contact details", "Such as phone numbers, emails and addresses."],
-            ["Payment details", "Information about cards or bank accounts."],
-            ["Health or identity details", "Such as medical notes or identity documents."],
-            ["Private business information", "Such as contracts, costs or plans."],
-            ["Nothing private", "Everything in it could be seen by anyone."],
-          ],
-        ),
-      ),
-      must(
-        "security.access",
-        "Who may see it",
-        ask(
-          "Who may see that private information?",
-          "Tell us who really needs it to do their part. It sets the access rules we have to build.",
-          [
-            ["Only the person it belongs to", "Not even your staff can see it."],
-            ["That person and our staff", "Everyone on your team can see it when helping."],
-            ["Only certain staff", "You choose which team members can see it."],
-            ["Outside partners too", "Another business you work with needs it as well."],
-          ],
-        ),
-      ),
-      useful("security.rules", "Laws or rules"),
-      since3(
-        must(
-          "security.outage",
-          "What happens if it stops working",
-          ask(
-            "If it stopped working for an hour, what would happen?",
-            "Nothing works all the time, so it helps to know how serious it would be. It decides how much to spend on keeping it running and saving copies.",
-            [
-              ["Nothing serious", "People would come back later."],
-              ["It would be annoying", "Some work waits, or a few people call."],
-              ["We would lose money or customers", "Orders or bookings would go somewhere else."],
-              ["Someone could be harmed", "It is used for something like health or safety."],
-            ],
-            false,
-          ),
-        ),
-      ),
-    ],
-  },
-  {
-    key: "budget",
-    title: "Budget, timeline and expectations",
-    stage: LIMITS_STAGE,
-    asks: "When do you need it, and what can you spend?",
-    find: "The dates and budget that shape a realistic first version.",
-    canSkip: false,
-    items: [
-      must(
-        "budget.date",
-        "Target date",
-        ask(
-          "When do you need the first version?",
-          "Tell us if there is an event or deadline behind the date. The date affects how much can go into it.",
-          [
-            ["As soon as possible", "Speed matters more than having everything."],
-            ["Within 3 months", "There is time for a small first version."],
-            ["Within 6 months", "There is time for a fuller first version."],
-            ["There’s no fixed date", "It should be right rather than quick."],
-          ],
-          false,
-        ),
-      ),
-      must(
-        "budget.range",
-        "Budget",
-        ask(
-          "Do you have a budget in mind?",
-          "A rough amount is enough, and you don’t have to share it. It helps us suggest a first version you can afford.",
-          [
-            ["Yes, and I’ll write it below", "You know the amount or the most you can spend."],
-            ["I have a rough idea", "You know roughly what you can spend, but not exactly."],
-            ["I need an estimate first", "You want to know the likely cost before deciding."],
-            ["I’d rather not say yet", "We’ll leave it open for now."],
-          ],
-          false,
-        ),
-      ),
-      useful("budget.technology", "Fixed technology"),
-      useful("budget.support", "Support after launch"),
-      since3(
-        useful(
-          "budget.depends",
-          "What has to be ready first",
-          ask(
-            "Is there anything that has to happen before this can start being used?",
-            "For example, a permit, a contract, a new shop or someone else’s work. It helps us plan around things we can’t control.",
-            [
-              ["An approval or permit", "Someone official has to agree first."],
-              ["Another company’s work", "You are waiting for something they deliver."],
-              ["Something on our side", "Such as hiring, moving or training people."],
-              ["Nothing we know of", "It can start as soon as it is ready."],
-            ],
-          ),
         ),
       ),
     ],
   },
 ];
 
-export const findCategory = (key: string) =>
-  categories.find((category) => category.key === key) ?? null;
+/** What a session goes through, by the version it started with. */
+export const categoriesFor = (version: number) => (version >= FOUR_PARTS ? parts : firstCategories);
+
+/** Of every version. No two share a key, so a saved key always finds its own. */
+const all = [...firstCategories, ...parts];
+export const allItems = all.flatMap(({ items }) => items);
+const itemsByKey = new Map(allItems.map((item) => [item.key, item]));
+
+export const findCategory = (key: string) => all.find((category) => category.key === key) ?? null;
+export const findItem = (key: string) => itemsByKey.get(key) ?? null;
+export const titleOf = (item: string) => findItem(item)?.title ?? item;
+/** AI may leave out a whole category in the first interviews, and one area in the newer ones. */
+export const leftOutTitle = (key: string) => findCategory(key)?.title ?? titleOf(key);
+
+/** What AI may suggest leaving out, and what each covers. */
+export const skippable = (version: number): { key: string; title: string; covers: string[] }[] =>
+  version >= FOUR_PARTS
+    ? parts
+        .flatMap(({ items }) => items)
+        .filter(({ canSkip }) => canSkip)
+        .map(({ key, title, find }) => ({ key, title, covers: [find!] }))
+    : firstCategories
+        .filter(({ canSkip }) => canSkip)
+        .map(({ key, title, items }) => ({ key, title, covers: items.map((item) => item.title) }));
 
 export const categoryLimit = (limits: Limits, category: string) =>
   limits.categories[category] ?? limits.category;
 
-export const stages = [...new Set(categories.map(({ stage }) => stage))].map((title) => ({
-  title,
-  categories: categories.filter(({ stage }) => stage === title),
-}));
+/** The four parts, for the page that says what discovery covers. */
+export { parts };
+export const firstStages = [...new Set(firstCategories.map(({ stage }) => stage))];

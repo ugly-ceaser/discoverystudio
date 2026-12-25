@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INTERVIEW_VERSION, LIMITS } from "./categories";
-import { draftProblems, findQuote, learn, toQuestion, type Said } from "./checks";
+import { basisIn, draftProblems, findQuote, learn, toQuestion, type Said } from "./checks";
 import type { Interview } from "./engine";
 import type { Draft, Reading } from "./prompts";
 
@@ -19,6 +18,10 @@ describe("quotes", () => {
     expect(findQuote("Costs (a+b)* more", "(a+b)*")).toBe("(a+b)*");
   });
 });
+
+/** What sessions of version 3 began with, and keep. */
+const LIMITS = { total: 40, category: 5, categories: { functionality: 8 }, clarifications: 2 };
+const INTERVIEW_VERSION = 3;
 
 const interview = (change: Partial<Interview> = {}): Interview => ({
   version: INTERVIEW_VERSION,
@@ -151,6 +154,7 @@ describe("what we accept from AI", () => {
 const target = { category: "audience", item: "audience.who", clarification: false };
 const draft = (change: Partial<Draft> = {}): Draft => ({
   item: "audience.who",
+  based_on: { from: 0, quote: "booking for patients" },
   question: "Which patients will book online?",
   meaning: "We mean the people who will use it most.",
   why: "It helps us plan the first screen.",
@@ -165,7 +169,9 @@ const option = (label: string, explanation = "What it means.") => ({ label, expl
 
 describe("drafted questions", () => {
   const problems = (change: Partial<Draft>, earlier: string[] = []) =>
-    draftProblems(draft(change), target, earlier);
+    draftProblems(draft(change), target, earlier, client);
+  const about = { name: "ClinicFlow", company: "", idea: "Online booking for patients" };
+  const client = { about, said };
 
   it("accepts a good one, with its explanations", () => {
     expect(problems({})).toEqual([]);
@@ -188,6 +194,43 @@ describe("drafted questions", () => {
     ["unsafe_text", { why: "See https://example.com" }],
   ] as [string, Partial<Draft>][])("refuses %s", (problem, change) => {
     expect(problems(change)).toContain(problem);
+  });
+  it.each([
+    ["not_grounded", { based_on: { from: 0, quote: "loyalty points" } }],
+    ["not_grounded", { based_on: { from: 7, quote: "Patients pay online" } }],
+    ["not_grounded", { based_on: { from: 0, quote: "" } }],
+    ["stiff_wording", { question: "What are the primary functionalities required?" }],
+    ["stiff_wording", { question: "Could you kindly tell us who will use it?" }],
+    ["jargon", { question: "Which user flows matter to you?" }],
+    ["jargon", { options: [option("Use an API"), option("By phone")] }],
+  ] as [string, Partial<Draft>][])("refuses %s", (problem, change) => {
+    expect(problems(change)).toContain(problem);
+  });
+  it("lets a question use a term that the client used first", () => {
+    const theirs = { ...client, about: { ...about, idea: "An API for patients" } };
+    const change = { question: "Who calls the API?", based_on: { from: 0, quote: "An API" } };
+    expect(draftProblems(draft(change), target, [], theirs)).toEqual([]);
+  });
+  it("ties a follow-up to something the client answered, not to the description", () => {
+    const again = { ...target, clarification: true };
+    const asked = (from: number, quote: string) =>
+      draftProblems(draft({ based_on: { from, quote } }), again, [], {
+        ...client,
+        state: "partly",
+      });
+    expect(asked(0, "booking for patients")).toEqual(["not_grounded"]);
+    expect(asked(2, "pay online")).toEqual([]);
+  });
+  it("does not begin two questions in a row the same way", () => {
+    const last = "Which patients will need help?";
+    expect(draftProblems(draft(), target, [], { ...client, last })).toEqual(["same_opening"]);
+  });
+  it("knows the client's words by where they stand", () => {
+    const basis = (from: number, quote: string) => basisIn({ from, quote }, about, said);
+    expect(basis(0, "clinicflow")).toEqual({ kind: "name", quote: "ClinicFlow" });
+    expect(basis(0, "online booking")).toEqual({ kind: "idea", quote: "Online booking" });
+    expect(basis(1, "We provide a service")).toMatchObject({ kind: "chosen", response: "r1" });
+    expect(basis(1, "online booking")).toBeNull();
   });
   it("refuses the same wording again", () => {
     expect(problems({}, ["Which patients will  book online"])).toEqual(["repeated_wording"]);

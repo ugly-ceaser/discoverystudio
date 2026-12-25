@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"discovery_sessions": {
                   Row: {
-                    "bank_version": number,"checked_at": string | null,"created_at": string,"id": string,"limits": Json | null,"max_questions": number,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"turn_started_at": string | null,"updated_at": string,"version": number
+                    "bank_version": number,"checked_at": string | null,"created_at": string,"id": string,"limits": Json | null,"max_questions": number,"paced": boolean,"project_id": string,"question_count": number,"skipped_topics": (string)[],"state": string,"turn_started_at": string | null,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bank_version": number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id": string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
+                    "bank_version": number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"paced"?: boolean,"project_id": string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "bank_version"?: number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"project_id"?: string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
+                    "bank_version"?: number,"checked_at"?: string | null,"created_at"?: string,"id"?: string,"limits"?: Json | null,"max_questions"?: number,"paced"?: boolean,"project_id"?: string,"question_count"?: number,"skipped_topics"?: (string)[],"state"?: string,"turn_started_at"?: string | null,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -367,14 +367,14 @@ isOneToOne: true
                   ]
                 },"questions": {
                   Row: {
-                    "bank_key": string | null,"created_at": string,"hint": string | null,"id": string,"is_clarification": boolean,"item": string | null,"multiple": boolean,"option_details": (string)[] | null,"options": (string)[] | null,"project_id": string,"sequence": number,"source": string,"status": string,"text": string,"topic": string,"why": string | null
+                    "bank_key": string | null,"basis": Json | null,"created_at": string,"hint": string | null,"id": string,"is_clarification": boolean,"item": string | null,"multiple": boolean,"option_details": (string)[] | null,"options": (string)[] | null,"project_id": string,"sequence": number,"source": string,"status": string,"text": string,"topic": string,"why": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bank_key"?: string | null,"created_at"?: string,"hint"?: string | null,"id"?: string,"is_clarification"?: boolean,"item"?: string | null,"multiple"?: boolean,"option_details"?: (string)[] | null,"options"?: (string)[] | null,"project_id": string,"sequence": number,"source"?: string,"status"?: string,"text": string,"topic": string,"why"?: string | null
+                    "bank_key"?: string | null,"basis"?: Json | null,"created_at"?: string,"hint"?: string | null,"id"?: string,"is_clarification"?: boolean,"item"?: string | null,"multiple"?: boolean,"option_details"?: (string)[] | null,"options"?: (string)[] | null,"project_id": string,"sequence": number,"source"?: string,"status"?: string,"text": string,"topic": string,"why"?: string | null
                   }
                   Update: {
-                    "bank_key"?: string | null,"created_at"?: string,"hint"?: string | null,"id"?: string,"is_clarification"?: boolean,"item"?: string | null,"multiple"?: boolean,"option_details"?: (string)[] | null,"options"?: (string)[] | null,"project_id"?: string,"sequence"?: number,"source"?: string,"status"?: string,"text"?: string,"topic"?: string,"why"?: string | null
+                    "bank_key"?: string | null,"basis"?: Json | null,"created_at"?: string,"hint"?: string | null,"id"?: string,"is_clarification"?: boolean,"item"?: string | null,"multiple"?: boolean,"option_details"?: (string)[] | null,"options"?: (string)[] | null,"project_id"?: string,"sequence"?: number,"source"?: string,"status"?: string,"text"?: string,"topic"?: string,"why"?: string | null
                   }
                   Relationships: [
                     {

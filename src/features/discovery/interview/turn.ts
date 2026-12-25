@@ -5,8 +5,24 @@ import { log } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi, type AiRequest, type AiResult } from "@/server/ai/ask";
 import { ledger } from "@/server/ai/ledger";
-import { categories, findCategory, INTERVIEW_VERSION, LIMITS } from "./categories";
-import { draftProblems, learn, titleOf, toQuestion, type Learned, type Said } from "./checks";
+import {
+  findCategory,
+  findItem,
+  INTERVIEW_VERSION,
+  LIMITS,
+  skippable,
+  titleOf,
+} from "./categories";
+import {
+  basisIn,
+  draftProblems,
+  learn,
+  toQuestion,
+  type About,
+  type Basis,
+  type Learned,
+  type Said,
+} from "./checks";
 import {
   mayUsePrepared,
   NEEDS_MORE,
@@ -22,11 +38,8 @@ import {
 import {
   checkInstructions,
   checkSchema,
-  nextInstructions,
-  nextSchema,
   PROMPT_VERSION,
-  readingInstructions,
-  readingSchema,
+  promptsFor,
   skipInstructions,
   skipSchema,
   type Draft,
@@ -43,13 +56,20 @@ function check(what: string, { error }: { error: { message: string } | null }) {
   if (error) throw new Error(`Could not ${what}: ${error.message}`);
 }
 
-const prepared = (target: Target) => ({
-  category: target.category,
-  item: target.item,
-  ...preparedQuestion(target),
+type Next = ReturnType<typeof preparedQuestion> & {
+  category: string;
+  item: string;
+  source: "ai" | "prepared";
+  basis: Basis;
+};
+/** Our own question, about the project by the name the client gave it. */
+const prepared = ({ category, item }: Target, { name, idea }: About): Next => ({
+  category,
+  item,
+  ...preparedQuestion({ item }, name),
   source: "prepared",
+  basis: name ? { kind: "name", quote: name } : { kind: "idea", quote: idea },
 });
-type Next = ReturnType<typeof prepared>;
 
 /** Every item the client has responded to, going by their newest words. */
 export function itemStates(questions: InterviewQuestion[]) {
@@ -80,7 +100,11 @@ async function gather(
 ) {
   const admin = createAdminClient();
   const [about, findings, skips, calls] = await Promise.all([
-    admin.from("projects").select("type, discovery_starts(idea)").eq("id", project).single(),
+    admin
+      .from("projects")
+      .select("name, company, type, discovery_starts(idea)")
+      .eq("id", project)
+      .single(),
     admin
       .from("findings")
       .select("item, statement, classification, finding_evidence(response_id, quote)")
@@ -113,8 +137,10 @@ async function gather(
     response,
     until: performance.now() + TURN_MS,
     questions: loaded.questions,
+    building: about.data!.type,
     about: {
-      building: about.data!.type,
+      name: about.data!.name ?? "",
+      company: about.data!.company ?? "",
       idea: (Array.isArray(start) ? start[0] : start)?.idea ?? "",
     },
     known: findings.data!.map(({ item, statement, classification, finding_evidence }): Known => ({
@@ -175,8 +201,16 @@ const askedBefore = (turn: Turn, interview: Interview) =>
         (interview.items[item] ?? "open") !== "open"),
   );
 
+const described = ({ about, building }: Turn) => ({
+  name: about.name,
+  ...(about.company && { company: about.company }),
+  building,
+  description: about.idea.slice(0, 2_000),
+});
+
 const context = (turn: Turn, interview: Interview) => ({
-  project: turn.about,
+  client: described(turn),
+  ...(turn.questions.length > 0 && { last_question: turn.questions.at(-1)!.text }),
   known: turn.known.map(({ settled, ...finding }) => ({
     ...finding,
     ...(!settled && { unresolved: true }),
@@ -209,30 +243,41 @@ async function review(turn: Turn, interview: Interview, candidates: Candidate[])
       maxAttempts: 1,
     },
     {
-      earlier: earlier.map(({ sequence, text }) => ({ number: sequence, question: text })),
-      // A prepared question is the last resort, so the idea does not rule it out.
-      ...(candidates.every((candidate) => !candidate.prepared) && {
-        client_idea: turn.about.idea,
-      }),
+      earlier: earlier.map(({ sequence, text, response }) => ({
+        number: sequence,
+        question: text,
+        ...(response && {
+          answer: [...response.chosen, response.text].filter(Boolean).join("; ").slice(0, 300),
+        }),
+      })),
+      client: described(turn),
       known: turn.known.filter(({ settled }) => settled).map(({ statement }) => statement),
       new: candidates.map(({ item, text, suggestions }) => ({
-        topic: `${findCategory(item.split(".")[0]!)?.title}: ${titleOf(item)}`,
+        topic: [findCategory(item.split(".")[0]!)?.title, titleOf(item), findItem(item)?.find]
+          .filter(Boolean)
+          .join(": "),
         question: text,
         options: suggestions,
       })),
     },
   );
   if (!result.ok || result.data.questions.length !== candidates.length) return null;
-  return result.data.questions.map(({ same_as, already_answered, fits }, index) => {
-    const ours = candidates[index]!.prepared;
-    const twin = earlier.find(({ sequence }) => sequence === same_as);
-    const problems: string[] = [];
-    // Prepared questions were written to differ from each other.
-    if (twin && !(ours && twin.source === "prepared")) problems.push("repeated_meaning");
-    if (already_answered) problems.push("already_answered");
-    if (!fits && !ours) problems.push("off_topic");
-    return problems;
-  });
+  return result.data.questions.map(
+    ({ same_as, already_answered, fits, assumes, useful }, index) => {
+      const ours = candidates[index]!.prepared;
+      const twin = earlier.find(({ sequence }) => sequence === same_as);
+      const problems: string[] = [];
+      // Prepared questions were written to differ from each other.
+      if (twin && !(ours && twin.source === "prepared")) problems.push("repeated_meaning");
+      if (already_answered) problems.push("already_answered");
+      if (!fits && !ours) problems.push("off_topic");
+      if (assumes && !ours) problems.push("assumes_too_much");
+      // What we must know is asked in our own words when AI has nothing better.
+      if (!useful && !(ours && findItem(candidates[index]!.item)?.must))
+        problems.push("not_useful");
+      return problems;
+    },
+  );
 }
 
 type FirstDraft = { draft: Draft; call: string };
@@ -260,14 +305,27 @@ async function choose(
     if (current) {
       const { draft, call } = current;
       const question = toQuestion(draft);
-      let problems = draftProblems(draft, target, earlier);
+      let problems = draftProblems(draft, target, earlier, {
+        about: turn.about,
+        said: turn.said,
+        state: interview.items[target.item],
+        last: turn.questions.at(-1)?.text,
+      });
       if (problems.length === 0) {
         const judged = await review(turn, interview, [{ ...question, prepared: false }]);
         problems = judged ? judged[0]! : ["unchecked"];
         if (!judged) online = false;
       }
       if (problems.length === 0)
-        return { next: { ...question, category: target.category, source: "ai" }, items: {} };
+        return {
+          next: {
+            ...question,
+            category: target.category,
+            source: "ai",
+            basis: basisIn(draft.based_on, turn.about, turn.said)!,
+          },
+          items: {},
+        };
       await refuse(call, problems);
       refused = { question: question.text, reasons: problems };
     }
@@ -277,8 +335,8 @@ async function choose(
       turn,
       {
         purpose: "draft_question",
-        instructions: nextInstructions,
-        schema: nextSchema,
+        instructions: promptsFor(interview.version).nextInstructions,
+        schema: promptsFor(interview.version).nextSchema,
         maxAttempts: 1,
       },
       {
@@ -313,7 +371,7 @@ async function fallBack(
   // Every round closes an item, so this ends.
   for (let target = nextTarget(now()); target; target = nextTarget(now())) {
     const said = turn.notUnderstood?.item === target.item && turn.notUnderstood.text;
-    if (mayUsePrepared(now(), target) && preparedQuestion(target).text !== said)
+    if (mayUsePrepared(now(), target) && preparedQuestion(target, turn.about.name).text !== said)
       choices.push({ target, passed: { ...items } });
     if (choices.length === (online ? 3 : 1)) break;
     items[target.item] = "unresolved";
@@ -326,13 +384,13 @@ async function fallBack(
         interview,
         choices.map(({ target }) => ({
           item: target.item,
-          ...preparedQuestion(target),
+          ...preparedQuestion(target, turn.about.name),
           prepared: true,
         })),
       )
     : null;
   const choice = judged ? choices.find((_, index) => judged[index]!.length === 0) : choices[0]!;
-  if (choice) return { next: prepared(choice.target), items: choice.passed };
+  if (choice) return { next: prepared(choice.target, turn.about), items: choice.passed };
   // None of them would add anything.
   for (const { target } of choices) items[target.item] = "unresolved";
   const later = await fallBack(turn, now(), false);
@@ -382,19 +440,22 @@ async function read(
   }
   const result = await ask(
     turn,
-    { purpose: "read_answer", instructions: readingInstructions, schema: readingSchema },
+    {
+      purpose: "read_answer",
+      instructions: promptsFor(interview.version).readingInstructions,
+      schema: promptsFor(interview.version).readingSchema,
+    },
     {
       ...context(turn, interview),
-      may_skip: categories
+      may_skip: skippable(interview.version)
+        .map(({ key }) => key)
         .filter(
-          ({ key, canSkip }) =>
-            canSkip &&
+          (key) =>
             !turn.neverSkip.includes(key) &&
             !interview.skippedCategories.includes(key) &&
             !interview.notApplicable.includes(key) &&
-            !interview.asked.some(({ category }) => category === key),
-        )
-        .map(({ key }) => key),
+            !interview.asked.some(({ category, item }) => category === key || item === key),
+        ),
       may_follow_up: mayFollowUp,
       may_reword: reword,
       next_items: upcoming,
@@ -432,7 +493,8 @@ async function read(
     current: { sequence, item, kind: response!.kind },
     neverSkip: turn.neverSkip,
   });
-  if (learned.skips.length > 0) learned.skips = await supportedSkips(turn, learned.skips);
+  if (learned.skips.length > 0)
+    learned.skips = await supportedSkips(turn, interview, learned.skips);
   return {
     ok: true as const,
     items,
@@ -443,7 +505,8 @@ async function read(
 }
 
 /** A second look at whether the words really rule a topic out. Any doubt keeps the topic. */
-async function supportedSkips(turn: Turn, skips: Learned["skips"]) {
+async function supportedSkips(turn: Turn, interview: Interview, skips: Learned["skips"]) {
+  const known = skippable(interview.version);
   const result = await ask(
     turn,
     {
@@ -454,8 +517,8 @@ async function supportedSkips(turn: Turn, skips: Learned["skips"]) {
     },
     {
       suggestions: skips.map(({ category, reason, quote }) => {
-        const { title, items } = findCategory(category)!;
-        return { topic: title, covers: items.map((item) => item.title), reason, quote };
+        const { title, covers } = known.find(({ key }) => key === category)!;
+        return { topic: title, covers, reason, quote };
       }),
     },
   );
@@ -486,10 +549,10 @@ export async function startInterview(project: string, user: string) {
     notApplicable: [],
   };
   // The first question comes from the client's own idea. Without AI it is a prepared one.
-  let next = prepared(nextTarget(rules)!);
+  const turn = await gather(project, { questions: [] });
+  rules.type = turn.building;
+  let next = prepared(nextTarget(rules)!, turn.about);
   try {
-    const turn = await gather(project, { questions: [] });
-    rules.type = turn.about.building;
     next = (await choose(turn, rules, { drafts: MAX_DRAFTS })).next ?? next;
   } catch (error) {
     log.error("interview.start", { error });

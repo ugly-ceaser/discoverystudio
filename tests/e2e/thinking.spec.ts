@@ -11,7 +11,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Reading your idea" })).toBeVisible();
   await expect(page.getByText("First option", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
-const box = (page: Page) => page.getByRole("textbox", { name: "Something else, or more detail" });
+const box = (page: Page) =>
+  page.getByRole("textbox", { name: "Something different, or more detail" });
 const status = (page: Page) => page.getByRole("heading", { name: "Reading your answer", level: 1 });
 
 test("the client's words are highlighted while AI reads them", async ({ page }, info) => {
@@ -27,7 +28,7 @@ test("the client's words are highlighted while AI reads them", async ({ page }, 
     await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}.png` });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-  const next = page.getByRole("heading", { name: "AI question about business.why_now?" });
+  const next = page.getByRole("heading", { name: "AI question about definition.problem?" });
   await expect(next).toBeFocused({ timeout: 10_000 });
   await expect(box(page)).toHaveValue("");
 });

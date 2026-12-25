@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { longDate } from "@/lib/date";
 import type { requireUser } from "@/server/auth";
 import { beginDiscovery } from "../actions";
-import { titleOf } from "./checks";
+import { titleOf } from "./categories";
 import { nextTarget, reopened } from "./engine";
 import { LeftOut } from "./left-out";
 import { getInterview } from "./queries";

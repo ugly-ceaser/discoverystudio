@@ -3,8 +3,7 @@ import "server-only";
 import type { getProject } from "@/features/projects/queries";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askAi } from "@/server/ai/ask";
-import { findCategory } from "./categories";
-import { titleOf } from "./checks";
+import { findCategory, titleOf } from "./categories";
 import { explainInstructions, explainSchema, PROMPT_VERSION } from "./prompts";
 import type { InterviewQuestion } from "./queries";
 import type { ExplainInput } from "./schema";
@@ -38,7 +37,7 @@ export async function explainQuestion(
     instructions: explainInstructions,
     schema: explainSchema,
     input: JSON.stringify({
-      project: { building: project.type, idea: project.idea.slice(0, 2_000) },
+      project: { name: project.name, building: project.type, idea: project.idea.slice(0, 2_000) },
       topic: `${findCategory(question.category)?.title}: ${titleOf(question.item)}`,
       question: question.text,
       why: question.why,

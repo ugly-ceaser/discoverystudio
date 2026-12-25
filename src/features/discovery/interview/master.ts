@@ -81,22 +81,38 @@ export const master: Section[] = [
     ),
   ),
 
-  section(DEFINITION, "4", "overview", "Product overview", ["business.what"], { block: "idea" }),
+  section(
+    DEFINITION,
+    "4",
+    "overview",
+    "Product overview",
+    ["business.what", "definition.overview"],
+    { block: "idea" },
+  ),
   section(DEFINITION, "5", "background", "Background and problem statement", [
     "business.why_now",
     "business.today",
     "goals.problem",
+    "definition.problem",
   ]),
-  section(DEFINITION, "6", "vision", "Product vision and objectives", ["goals.result"]),
-  section(DEFINITION, "7", "metrics", "Business goals and success metrics", ["goals.measure"]),
+  section(DEFINITION, "6", "vision", "Product vision and objectives", [
+    "goals.result",
+    "definition.vision",
+  ]),
+  section(DEFINITION, "7", "metrics", "Business goals and success metrics", [
+    "goals.measure",
+    "definition.metrics",
+  ]),
   section(DEFINITION, "8", "audience", "Target audience and user personas", [
     "audience.who",
     "audience.needs",
+    "definition.audience",
   ]),
   section(DEFINITION, "9", "roles", "Stakeholders and user roles", [
     "business.people",
     "administration.who",
     "audience.access",
+    "definition.roles",
   ]),
 
   section(
@@ -104,24 +120,28 @@ export const master: Section[] = [
     "10",
     "scope",
     "Product scope",
-    [],
+    ["scope.product"],
     suggest("what", 1, "In 2 or 3 sentences, what the product covers and where it stops."),
   ),
   section(SCOPE, "11", "releases", "MVP scope and future releases", [
     "functionality.day_one",
     "functionality.later",
+    "scope.releases",
   ]),
-  section(SCOPE, "12", "out_of_scope", "Out-of-scope requirements", [], { block: "left_out" }),
+  section(SCOPE, "12", "out_of_scope", "Out-of-scope requirements", ["scope.excluded"], {
+    block: "left_out",
+  }),
   section(SCOPE, "13", "journeys", "User journeys and use cases", [
     "experience.start",
     "functionality.journey",
+    "scope.journeys",
   ]),
   section(
     SCOPE,
     "14",
     "flows",
     "User flows and navigation",
-    [],
+    ["scope.flows"],
     suggest(
       "how",
       1,
@@ -133,19 +153,30 @@ export const master: Section[] = [
     "15",
     "structure",
     "Information architecture",
-    ["content.pages"],
+    ["content.pages", "scope.structure"],
     suggest("how", 1, "The main screens or pages, and what stands on each."),
   ),
-  section(SCOPE, "16", "design", "Design and brand direction", ["design.brand", "design.tone"]),
-  section(SCOPE, "17", "content", "Content requirements", ["content.source", "content.languages"]),
+  section(SCOPE, "16", "design", "Design and brand direction", [
+    "design.brand",
+    "design.tone",
+    "scope.design",
+  ]),
+  section(SCOPE, "17", "content", "Content requirements", [
+    "content.source",
+    "content.languages",
+    "scope.content",
+  ]),
 
-  section(FUNCTIONS, "18", "features", "Product features and modules", ["functionality.actions"]),
+  section(FUNCTIONS, "18", "features", "Product features and modules", [
+    "functionality.actions",
+    "functions.features",
+  ]),
   section(
     FUNCTIONS,
     "19",
     "requirements",
     "Detailed functional requirements",
-    [],
+    ["functions.behaviour", "functions.responses"],
     suggest(
       "what",
       5,
@@ -168,10 +199,16 @@ export const master: Section[] = [
     "operations.steps",
     "operations.approvals",
     "functionality.problems",
+    "functions.rules",
+    "functions.exceptions",
   ]),
-  section(FUNCTIONS, "22", "data", "Data and information requirements", ["content.what"]),
+  section(FUNCTIONS, "22", "data", "Data and information requirements", [
+    "content.what",
+    "functions.data",
+  ]),
   section(FUNCTIONS, "23", "notifications", "Notifications and communications", [
     "operations.messages",
+    "functions.connections",
   ]),
   section(
     FUNCTIONS,
@@ -224,7 +261,7 @@ export const master: Section[] = [
     suggest(
       "safe",
       1,
-      "How quickly it responds and how many people it handles at once, as something builders can measure.",
+      "What it must cope with at the busiest moments the client described. Leave it out when they described none.",
     ),
   ),
   section(
@@ -244,7 +281,7 @@ export const master: Section[] = [
     "31",
     "platforms",
     "Compatibility and platform requirements",
-    ["experience.devices", "experience.phones"],
+    ["experience.devices", "experience.phones", "scope.devices"],
     suggest(
       "how",
       1,
@@ -323,7 +360,7 @@ export const master: Section[] = [
     suggest(
       "safe",
       1,
-      "How often copies are made, how soon it can be brought back, and how long information is kept.",
+      "What must never be lost, and what must be possible again after a problem. Give no periods of your own.",
     ),
   ),
 
@@ -332,7 +369,7 @@ export const master: Section[] = [
     "34",
     "acceptance",
     "Acceptance criteria",
-    [],
+    ["done.outcomes", "done.acceptance", "done.completion"],
     suggest(
       "build",
       4,
@@ -351,6 +388,7 @@ export const master: Section[] = [
     "budget.range",
     "budget.technology",
     "budget.depends",
+    "scope.limits",
   ]),
   section(DELIVERY, "37", "open", "Assumptions and unresolved questions", [], { block: "open" }),
   section(

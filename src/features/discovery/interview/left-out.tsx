@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui/panel";
 import type { MoveResult } from "../actions";
 import { MoveProblem } from "../move-problem";
 import { reopenTopic } from "./actions";
-import { findCategory } from "./categories";
+import { leftOutTitle } from "./categories";
 import type { LoadedInterview } from "./queries";
 
 /** Topics we left out because of something the client said, with a way to bring each one back. */
@@ -43,7 +43,7 @@ export function LeftOut({ project, skips }: { project: string; skips: LoadedInte
           <li key={category} className="flex flex-wrap items-start justify-between gap-x-6 py-5">
             <div className="max-w-2xl min-w-0 flex-1 basis-64">
               <h3 id={`left-${category}`} className="text-pine font-semibold">
-                {findCategory(category)?.title}
+                {leftOutTitle(category)}
               </h3>
               <p className="mt-1 leading-relaxed break-words">{reason}</p>
               <p className="mt-1 leading-relaxed break-words">

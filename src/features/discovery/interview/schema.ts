@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ANSWER_MAX } from "../schema";
-import { categories } from "./categories";
+import { allItems } from "./categories";
 import { ASK_MAX } from "./limits";
 
 const text = z.string().trim().max(ANSWER_MAX, "Use 10,000 characters or fewer.").default("");
@@ -36,7 +36,7 @@ export const reviseSchema = z.object({
 export const reopenSchema = z.object({ category: z.string().max(50) });
 export const steerSchema = z.object({ version: z.int(), action: z.enum(["pause", "finish"]) });
 
-const itemKeys = categories.flatMap(({ items }) => items.map(({ key }) => key));
+const itemKeys = allItems.map(({ key }) => key);
 export const writeSchema = z.object({
   key: z.uuid(),
   item: z.enum(itemKeys),

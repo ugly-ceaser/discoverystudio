@@ -7,6 +7,15 @@ import type { Interview, ItemState, ResponseKind } from "./engine";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
+/** Longer than this, and they were probably doing something else. */
+const LONGEST_ANSWER = 120;
+/** How long a question took, up to its first response. Later changes do not count. */
+function secondsBetween(asked: string, responses: { created_at: string }[]) {
+  if (responses.length === 0) return 0;
+  const first = Math.min(...responses.map(({ created_at }) => Date.parse(created_at)));
+  return Math.min(LONGEST_ANSWER, Math.max(0, first - Date.parse(asked)) / 1_000);
+}
+
 /**
  * The interview with every question so far, or null when there is none or it uses
  * the old questions. Row level security limits it to the owner.
@@ -15,14 +24,16 @@ export async function getInterview(supabase: Client, projectId: string) {
   const [session, questions, items, skips] = await Promise.all([
     supabase
       .from("discovery_sessions")
-      .select("state, version, bank_version, projects(type), limits, skipped_topics, checked_at")
+      .select(
+        "state, version, bank_version, projects(type), limits, skipped_topics, checked_at, paced",
+      )
       .eq("project_id", projectId)
       .gte("bank_version", 2)
       .maybeSingle(),
     supabase
       .from("questions")
       .select(
-        "id, sequence, topic, item, text, why, options, option_details, multiple, source, status, responses(id, kind, original_text, chosen, supersedes_id)",
+        "id, sequence, topic, item, text, why, options, option_details, multiple, source, status, created_at, responses(id, kind, original_text, chosen, supersedes_id, created_at)",
       )
       .eq("project_id", projectId)
       .order("sequence"),
@@ -39,7 +50,7 @@ export async function getInterview(supabase: Client, projectId: string) {
   if (!session.data) return null;
 
   const all = questions.data!.map(
-    ({ responses, topic, item, options, option_details, ...question }) => {
+    ({ responses, topic, item, options, option_details, created_at, ...question }) => {
       // The current response is the one that nothing replaces.
       const replaced = new Set(responses.map((response) => response.supersedes_id));
       const response = responses.find(({ id }) => !replaced.has(id));
@@ -58,6 +69,7 @@ export async function getInterview(supabase: Client, projectId: string) {
             }
           : null,
         revised: responses.length > 1,
+        seconds: secondsBetween(created_at, responses),
       };
     },
   );
@@ -69,6 +81,9 @@ export async function getInterview(supabase: Client, projectId: string) {
     items: Object.fromEntries(items.data!.map(({ item, state }) => [item, state as ItemState])),
     skippedCategories: session.data.skipped_topics,
     notApplicable: skips.data!.map(({ category }) => category),
+    minutes: session.data.paced
+      ? all.reduce((sum, { seconds }) => sum + seconds, 0) / 60
+      : undefined,
   };
   return {
     state: session.data.state,

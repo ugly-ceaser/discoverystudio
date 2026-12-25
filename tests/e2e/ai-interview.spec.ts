@@ -24,7 +24,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const about = (page: Page, item: string) =>
   page.getByRole("heading", { name: `AI question about ${item}?`, level: 1 });
 async function answer(page: Page, text: string) {
-  await page.getByRole("textbox", { name: "Something else, or more detail" }).fill(text);
+  await page.getByRole("textbox", { name: "Something different, or more detail" }).fill(text);
   await button(page, "Save and continue").click();
 }
 async function findings(project: string) {
@@ -43,11 +43,11 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   const draft = page.getByRole("complementary", { name: /Your document/ });
   await expect(draft.locator("mark")).toHaveText("Online booking for my clinic [ai]");
   await answer(page, "We run a clinic");
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   // The answer is in the document, and the topic is in view with the new question.
   await expect(draft).toContainText("Understood: We run a clinic");
   await expect(draft.locator("mark")).toHaveText("We run a clinic");
-  await expect(about(page, "business.why_now")).toBeInViewport();
+  await expect(about(page, "definition.problem")).toBeInViewport();
   await expect(page.getByRole("region", { name: "Topic" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("This is what it means. This is why it helps.")).toBeVisible();
   await expect(page.getByText("Second option explained.")).toBeVisible();
@@ -63,7 +63,7 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
 
   await page.getByRole("radio", { name: "Second option" }).check();
   await button(page, "Save and continue").click();
-  await expect(about(page, "business.people")).toBeVisible();
+  await expect(about(page, "definition.audience")).toBeVisible();
   // Only words the client wrote are highlighted.
   await expect(draft).toContainText("You chose: Second option");
   await expect(draft.locator("mark")).toHaveCount(0);
@@ -87,27 +87,28 @@ test("AI asks the next question, explained, and keeps its reading provisional", 
   // Two calls wrote the first question, before there was a response.
   expect(calls!.filter((call) => call.response_id === null)).toHaveLength(2);
   for (const call of calls!) {
-    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 9 });
+    expect(call).toMatchObject({ input_tokens: 100, cached_tokens: 50, prompt_version: 10 });
     expect(Number(call.cost_usd)).toBeGreaterThan(0);
   }
 });
 
-test("a vague answer gets a follow-up, but never more than two in a row", async ({ page }) => {
+test("a vague answer gets a follow-up, then makes room for what we must still learn", async ({
+  page,
+}) => {
   await answer(page, "Something vague");
-  await expect(about(page, "business.what")).toBeVisible();
-  // The same wording again would be a repeat, so what is missing stays unresolved.
+  await expect(about(page, "definition.overview")).toBeVisible();
+  // The questions left in this part are needed for the rest of it.
   await answer(page, "Still vague");
-  await expect(
-    page.getByRole("heading", { name: "Why do you want to build this now?" }),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(about(page, "definition.problem")).toBeVisible({ timeout: 10_000 });
   const { project } = await openedProject(page);
   const { data } = await database()
     .from("session_items")
     .select("state")
     .eq("project_id", project)
-    .eq("item", "business.what")
+    .eq("item", "definition.overview")
     .single();
-  expect(data!.state).toBe("unresolved");
+  // It is not taken for an answer: the review shows it as unclear.
+  expect(data!.state).toBe("unclear");
 });
 
 test("a client who does not understand gets simpler words once, then moves on", async ({
@@ -116,18 +117,18 @@ test("a client who does not understand gets simpler words once, then moves on", 
   const { project } = await openedProject(page);
   await answer(page, "I don't understand");
   await expect(
-    page.getByRole("heading", { name: "Simpler question about business.what?" }),
+    page.getByRole("heading", { name: "Simpler question about definition.overview?" }),
   ).toBeVisible();
   // Nothing was learned from it, and nothing was guessed.
   expect(await findings(project)).toEqual([]);
 
   await answer(page, "Sorry, I still don't understand");
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   const { data } = await database()
     .from("session_items")
     .select("state")
     .eq("project_id", project)
-    .eq("item", "business.what")
+    .eq("item", "definition.overview")
     .single();
   expect(data!.state).toBe("unresolved");
   expect(await findings(project)).toEqual([]);
@@ -136,13 +137,13 @@ test("a client who does not understand gets simpler words once, then moves on", 
 test("a topic left out is shown with the reason, and can come back", async ({ page }) => {
   const { project } = await openedProject(page);
   await answer(page, "It needs no design at all");
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   await button(page, "Pause and leave").click();
   await expect(page.getByText("We left some topics out.")).toBeVisible();
   await openAnswers(page);
   await expect(page.getByRole("heading", { name: "Topics we left out" })).toBeVisible();
   const topic = page.getByRole("listitem").filter({ hasText: "You said it needs no design." });
-  await expect(topic).toContainText("Design and branding");
+  await expect(topic).toContainText("How it looks and feels");
   await expect(topic.locator("mark")).toHaveText("no design");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await topic.getByRole("button", { name: "Discuss this topic" }).click();
@@ -158,12 +159,12 @@ test("a topic left out is shown with the reason, and can come back", async ({ pa
 test("a changed answer is read again, and the old reading no longer counts", async ({ page }) => {
   const { project } = await openedProject(page);
   await answer(page, "We run a clinic");
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   await page.getByRole("link", { name: "Previous question" }).click();
   await expect(page.getByText("Changing an earlier answer")).toBeVisible();
   await page.getByRole("textbox").fill("We run a hospital");
   await button(page, "Save changes").click();
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   await expect
     .poll(async () =>
       (await findings(project)).map(({ statement, outdated }) => [statement, outdated]),
@@ -176,7 +177,7 @@ test("a changed answer is read again, and the old reading no longer counts", asy
 
 test("the question and the document fill a wide window", async ({ page }) => {
   const draft = page.getByRole("complementary", { name: /Your document/ });
-  const form = page.getByRole("textbox", { name: "Something else, or more detail" });
+  const form = page.getByRole("textbox", { name: "Something different, or more detail" });
   const sizes = [
     { width: 1280, height: 720 },
     { width: 1920, height: 1080 },
@@ -201,7 +202,7 @@ test("a client asks what a question means, and nothing about their answer change
   page,
 }) => {
   const { project } = await openedProject(page);
-  const box = page.getByRole("textbox", { name: "Something else, or more detail" });
+  const box = page.getByRole("textbox", { name: "Something different, or more detail" });
   await box.fill("Half an answer");
   await button(page, "Ask about this question").click();
   const panel = page.getByRole("region", { name: "Ask about this question" });
@@ -224,7 +225,7 @@ test("a client asks what a question means, and nothing about their answer change
 
   // It works for the next question, and when changing an earlier answer.
   await button(page, "Save and continue").click();
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   await expect(panel).toHaveCount(0);
   await page.getByRole("link", { name: "Previous question" }).click();
   await expect(page.getByText("Changing an earlier answer")).toBeVisible();
@@ -236,11 +237,11 @@ test("a client asks what a question means, and nothing about their answer change
 test("the project page describes the product, without questions or answers", async ({ page }) => {
   const { project } = await openedProject(page);
   await answer(page, "We run a clinic");
-  await expect(about(page, "business.why_now")).toBeVisible();
+  await expect(about(page, "definition.problem")).toBeVisible();
   await button(page, "Pause and leave").click();
   const article = page.getByRole("article", { name: "About your product" });
   await expect(article).toContainText("Clinic booking in short.");
-  await expect(article.getByRole("heading", { name: "Business overview" })).toBeVisible();
+  await expect(article.getByRole("heading", { name: "What you’re building" })).toBeVisible();
   await expect(article).toContainText("It is about: Understood: We run a clinic");
   await expect(page.getByText("AI question about")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -268,7 +269,7 @@ test("the project page describes the product, without questions or answers", asy
   await page.getByRole("textbox").fill("We run a hospital");
   await button(page, "Save changes").click();
   await expect(
-    about(page, "business.why_now").or(page.getByText("We run a hospital")),
+    about(page, "definition.problem").or(page.getByText("We run a hospital")),
   ).toBeVisible();
   await page.goto(`/projects/${project}`);
   await expect(article).toContainText("We run a hospital");

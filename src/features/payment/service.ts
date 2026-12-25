@@ -166,7 +166,11 @@ export async function deliver(reference: string): Promise<boolean> {
     };
     await sendEmail({
       to: data.user.email,
-      ...documentEmail(documentUrl(project_id, saved.version)),
+      ...documentEmail(
+        documentUrl(project_id, saved.version),
+        // An older version keeps the name it had when it was approved.
+        file.content.blueprint ? "Product Blueprint" : "product requirements document",
+      ),
       attachments: [
         {
           filename: pdfName(file),
