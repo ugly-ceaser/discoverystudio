@@ -88,7 +88,8 @@ export function NewProjectForm() {
             />
             <p>
               <label htmlFor="consent">
-                I agree to Discovery Studio saving this idea, and using AI to help create my PRD.
+                I agree to Discovery Studio saving this idea, and using AI to help create my Product
+                Blueprint.
               </label>{" "}
               {/* A new tab, so nothing typed here is lost. */}
               <Link

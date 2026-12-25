@@ -24,7 +24,7 @@ export function WordsToPrd() {
   return (
     <figure className="mx-auto w-full max-w-md">
       <figcaption data-sky className="mb-5 text-lg font-semibold text-white">
-        Your words become your PRD
+        Your words become your Product Blueprint
       </figcaption>
       {/* The speech bubble from the logo. */}
       <div className="focus-in relative mr-6 rounded-r-[3.5rem] bg-white py-7 pr-10 pl-6 sm:mr-10">
@@ -51,7 +51,7 @@ export function WordsToPrd() {
       >
         <p className="flex items-center gap-2 font-bold">
           <LogoMark className="size-5" />
-          Product requirements document
+          Product Blueprint
         </p>
         <ul className="mt-5 space-y-4">
           {requirements.map((item, index) => (

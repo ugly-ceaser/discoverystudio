@@ -155,7 +155,7 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
             <p>
               <label htmlFor="start-consent">
                 I agree to Discovery Studio saving my idea and email, and using AI to help create my
-                PRD.
+                Product Blueprint.
               </label>{" "}
               {/* A new tab, so nothing typed here is lost. */}
               <Link

@@ -14,8 +14,11 @@ import {
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const adminEmail = () => `e2e-admin-${test.info().project.name}@example.com`;
-const check = async (page: Page) =>
+const check = async (page: Page) => {
+  // Between two pages the title is gone for a moment. One that never comes still fails.
+  await expect(page).toHaveTitle(/\S/);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+};
 /** No page may be wider than the window. */
 const fits = async (page: Page) =>
   expect(
@@ -205,6 +208,7 @@ test("an admin follows a project, sends its PDF again and reopens it", async ({
   await check(page);
 
   await page.getByRole("link", { name: "Documents, payments and AI" }).click();
+  await expect(cell("Version 1, approved")).toBeVisible();
   await check(page);
   await fits(page);
   await page.getByRole("link", { name: /^Version 1, approved/ }).click();
