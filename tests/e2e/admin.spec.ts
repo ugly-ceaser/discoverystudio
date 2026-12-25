@@ -31,9 +31,11 @@ async function asAdmin(browser: Browser) {
   await database().from("sign_in_requests").delete().eq("email", email);
   const page = await (await browser.newContext(test.info().project.use)).newPage();
   await asNewVisitor(page);
-  const before = (await mailTo(email)).length;
+  // Not how many there are: a full inbox drops an old one for each new one.
+  const newest = async () => (await mailTo(email))[0]?.ID;
+  const before = await newest();
   await requestSignIn(page, email);
-  await expect.poll(async () => (await mailTo(email)).length).toBe(before + 1);
+  await expect.poll(newest).not.toBe(before);
   await page.goto(linkIn((await mailTo(email))[0]!));
   await button(page, "Continue").first().click();
   await page.getByRole("link", { name: "Admin", exact: true }).click();

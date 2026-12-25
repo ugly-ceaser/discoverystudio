@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  closeWith,
   database,
   mailTo,
   newEmail,
@@ -70,7 +71,7 @@ test("a client pays, downloads the PDF and gets it by email once", async ({ page
   // Changing their mind costs nothing, even halfway, and the same payment is offered again.
   const { reference } = (await payments(project))[0]!;
   await fetch(`http://127.0.0.1:3102/bank/${reference}?status=ongoing`);
-  await popup.getByRole("button", { name: "Close" }).click();
+  await closeWith(page, "Close");
   await expect(panel(page)).toContainText("You closed the payment window");
   await expect(button(page, "Pay $8 and get the PDF")).toBeEnabled();
   expect(await blocked()).toBe(false);
@@ -134,13 +135,13 @@ test("a client who closes the page after paying still gets the document", async 
 test("a payment that fails can be tried again, and a slow one is waited for", async ({ page }) => {
   test.setTimeout(90_000);
   const { project } = await openApproved(page);
-  let popup = await openPayment(page);
-  await popup.getByRole("button", { name: "Use a card that fails" }).click();
+  await openPayment(page);
+  await closeWith(page, "Use a card that fails");
   await expect(panel(page)).toContainText("That payment didn’t go through.");
   await expect(download(page)).toHaveCount(0);
 
-  popup = await openPayment(page);
-  await popup.getByRole("button", { name: "Pay with a slow bank" }).click();
+  await openPayment(page);
+  await closeWith(page, "Pay with a slow bank");
   await expect(panel(page)).toContainText("Your bank is still working on it.");
   await expect(button(page, "Checking your payment…")).toBeVisible();
   // Nobody can pay a second time while the first is on its way.
@@ -177,7 +178,8 @@ test("without the window, a client can pay on Paystack’s own page", async ({ p
 test("the wrong amount does not pay for a document", async ({ page }) => {
   test.setTimeout(90_000);
   const { email, project } = await openApproved(page);
-  await (await openPayment(page)).getByRole("button", { name: "Pay one naira" }).click();
+  await openPayment(page);
+  await closeWith(page, "Pay one naira");
   await expect(panel(page)).toContainText("Paystack hasn’t told us about a payment yet.", {
     timeout: 40_000,
   });
