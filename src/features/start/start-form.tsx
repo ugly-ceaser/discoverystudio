@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { checkForm, type FieldErrors } from "@/lib/form";
+import { checkForm } from "@/lib/form";
 import { IdeaPromise } from "./idea-promise";
 import { cn } from "@/lib/utils";
 import { startDiscovery, type StartResult } from "./actions";
-import { startSchema, type Start } from "./schema";
+import { startSchema } from "./schema";
 
 const problems = {
   limited: "That’s a lot of requests in a short time. Check your inbox, or try again in an hour.",
@@ -20,18 +20,30 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [askEmail, setAskEmail] = useState(false);
+  // Set by pressing the button too early. What’s missing then shows until it is filled in.
+  const [tried, setTried] = useState(false);
   const [result, setResult] = useState<StartResult | null>(null);
   const [pending, startTransition] = useTransition();
   const ideaInput = useRef<HTMLTextAreaElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
+  const consentInput = useRef<HTMLInputElement>(null);
   const sentHeading = useRef<HTMLHeadingElement>(null);
   const sent = result?.status === "sent";
-  const errors: FieldErrors<Start> = result?.status === "invalid" ? result.errors : {};
-  const problem =
-    errors.idea ??
-    errors.email ??
-    errors.consent ??
-    (result?.status === "limited" || result?.status === "failed" ? problems[result.status] : null);
+  const { errors: found } = checkForm(startSchema, { idea, email, consent });
+  const missing = askEmail ? (found ?? {}) : { idea: found?.idea };
+  const ready = !Object.values(missing).some(Boolean);
+  const errors: typeof missing = tried ? missing : {};
+  const messages = [
+    errors.idea,
+    errors.email,
+    errors.consent,
+    result && !sent ? problems[result.status === "limited" ? "limited" : "failed"] : null,
+  ].filter(Boolean);
+
+  // On a slow connection, people type before React is listening.
+  useEffect(() => {
+    if (ideaInput.current?.value) setIdea(ideaInput.current.value);
+  }, []);
 
   // The email box and the confirmation appear in place, so move focus to them.
   useEffect(() => {
@@ -39,30 +51,23 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
     else if (askEmail) emailInput.current?.focus();
   }, [askEmail, sent]);
 
-  function show(next: StartResult) {
-    setResult(next);
-    if (next.status !== "invalid") return;
-    (next.errors.idea ? ideaInput : emailInput).current?.focus();
-  }
-
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const { errors: found } = checkForm(startSchema, { idea, email, consent });
-    if (found?.idea) return show({ status: "invalid", errors: { idea: found.idea } });
-    if (!askEmail) {
-      setResult(null);
-      setAskEmail(true);
+    setResult(null);
+    setTried(!ready);
+    if (!ready) {
+      const first = missing.idea ? ideaInput : missing.email ? emailInput : consentInput;
+      first.current?.focus();
       return;
     }
-    if (found) return show({ status: "invalid", errors: found });
-    setResult(null);
+    if (!askEmail) return setAskEmail(true);
     startTransition(async () => {
       // A lost connection rejects instead of returning a result.
       const next = await startDiscovery({ idea, email, consent }).catch(
         () => ({ status: "failed" }) as const,
       );
-      startTransition(() => show(next));
+      startTransition(() => setResult(next));
     });
   }
 
@@ -73,11 +78,11 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
     return (
       <div data-sun className={`${card} px-6 py-6`}>
         <h2 ref={sentHeading} tabIndex={-1} className="text-3xl outline-none">
-          Check your email
+          Link sent to your inbox
         </h2>
         <p className="mt-2 text-lg leading-relaxed">
-          Your private discovery link is on its way to{" "}
-          <strong className="break-words">{result.email}</strong>. It works for 1 hour.
+          Follow the link we sent to <strong className="break-words">{result.email}</strong> to
+          continue your discovery. It works for 1 hour.
         </p>
         <button
           type="button"
@@ -111,11 +116,8 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
         placeholder="I want an app to sell my products"
         aria-invalid={errors.idea ? true : undefined}
         aria-describedby={errors.idea ? "start-problem" : undefined}
-        className="placeholder:text-muted block w-full resize-none bg-transparent px-3 py-2 text-lg leading-relaxed outline-none"
+        className="placeholder:text-pine/50 block w-full resize-none bg-transparent px-3 py-2 text-lg leading-relaxed outline-none"
       />
-      <p id="start-problem" role="alert" className="px-3 pb-2 font-medium empty:hidden">
-        {problem}
-      </p>
       {askEmail ? (
         <div className="border-pine border-t px-3 py-2 sm:flex sm:items-center sm:gap-4">
           <label htmlFor="start-email" className="block shrink-0 font-semibold">
@@ -132,10 +134,15 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
             placeholder="you@example.com"
             aria-invalid={errors.email ? true : undefined}
             aria-describedby={errors.email ? "start-problem" : undefined}
-            className="placeholder:text-muted block min-h-11 w-full bg-transparent text-lg outline-none"
+            className="placeholder:text-pine/50 block min-h-11 w-full bg-transparent text-lg outline-none"
           />
         </div>
       ) : null}
+      <div id="start-problem" role="alert" className="px-3 pb-2 font-medium empty:hidden">
+        {messages.map((message) => (
+          <p key={message}>{message}</p>
+        ))}
+      </div>
       <div
         className={cn(
           "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end",
@@ -145,11 +152,14 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
         {askEmail ? (
           <div className="flex flex-1 gap-3 px-3 text-sm leading-relaxed">
             <input
+              ref={consentInput}
               id="start-consent"
               type="checkbox"
               required
               checked={consent}
               onChange={(event) => setConsent(event.target.checked)}
+              aria-invalid={errors.consent ? true : undefined}
+              aria-describedby={errors.consent ? "start-problem" : undefined}
               className="checkbox mt-0.5 size-5 shrink-0"
             />
             <p>
@@ -173,7 +183,8 @@ export function StartForm({ label = "What do you want to build?" }: { label?: st
         )}
         <Button
           type="submit"
-          disabled={askEmail && !consent}
+          // Looks and reads as off, but still answers a press by saying what’s missing.
+          aria-disabled={!ready || pending || undefined}
           pending={pending}
           className="min-h-13 w-full shrink-0 px-7 text-base sm:w-auto"
         >

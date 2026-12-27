@@ -12,34 +12,67 @@ test("the demo highlights evidence and shows none for a suggestion", async ({ pa
   await expect(page.getByText("The client never said this")).toBeVisible();
 });
 
-test("the start box asks for the idea, then the email, in one place", async ({ page }) => {
+test("the start box asks for the idea, then the email, and says what is missing", async ({
+  page,
+}) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start with this idea" }).click();
-  await expect(page.getByText("Tell us a little about your product.")).toBeVisible();
+  const first = page.getByRole("button", { name: "Start with this idea" });
+  const noIdea = page.getByText("Tell us your idea first.");
+  await expect(first).toBeDisabled();
+  // Forced, because it reads as off and a visitor can still press it.
+  await first.click({ force: true });
+  await expect(noIdea).toBeVisible();
   await expect(page.locator("#idea")).toBeFocused();
   await page.locator("#idea").fill("Online booking for my clinic");
-  await page.getByRole("button", { name: "Start with this idea" }).click();
+  await expect(noIdea).toHaveCount(0);
+  await expect(first).toBeEnabled();
+  await first.click();
+
   const email = page.getByLabel("Please enter your email");
   await expect(email).toBeFocused();
-  await email.fill("ada@");
   const submit = page.getByRole("button", { name: "Email my link" });
+  const badEmail = page.getByText("Enter an email address");
+  const noConsent = page.getByText("Tick the box to agree");
   await expect(submit).toBeDisabled();
-  await page.getByRole("checkbox", { name: /I agree/ }).check();
-  await expect(submit).toBeEnabled();
-  await page.getByRole("button", { name: "Email my link" }).click();
-  await expect(page.getByText("Enter an email address")).toBeVisible();
+  await expect(badEmail).toHaveCount(0);
+  await email.fill("ada@");
+  await submit.click({ force: true });
+  await expect(badEmail).toBeVisible();
+  await expect(noConsent).toBeVisible();
+  await expect(email).toBeFocused();
   await expect(email).toHaveValue("ada@");
   await expect(page.locator("#idea")).toHaveValue("Online booking for my clinic");
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
+  await email.fill("ada@example.com");
+  await expect(badEmail).toHaveCount(0);
+  await submit.click({ force: true });
+  const consent = page.getByRole("checkbox", { name: /I agree/ });
+  await expect(consent).toBeFocused();
+  await consent.check();
+  await expect(noConsent).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+});
+
+test("an idea typed before the page has finished loading still counts", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/*.js*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await page.locator("#idea").fill("An app");
+  release();
+  await expect(page.getByRole("button", { name: "Start with this idea" })).toBeEnabled();
+  await expect(page.locator("#idea")).toHaveValue("An app");
 });
 
 test("the page uses three colors only", async ({ page }) => {
   await page.goto("/");
   await page.locator("#idea").fill("An app");
   await page.getByRole("button", { name: "Start with this idea" }).click();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Email my link" }).click();
+  await page.getByRole("button", { name: "Email my link" }).click({ force: true });
   await expect(page.getByText("Enter an email address")).toBeVisible();
   const colors = await page.evaluate(() => {
     const found = new Set<string>();

@@ -15,7 +15,7 @@ const variants: Record<Variant, string> = {
 
 export function buttonClasses(variant: Variant = "primary", className?: string) {
   return cn(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold transition active:scale-[0.97] aria-busy:cursor-progress aria-busy:active:scale-100 motion-reduce:active:scale-100 motion-reduce:active:brightness-90 disabled:cursor-not-allowed disabled:opacity-60",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold transition active:scale-[0.97] aria-busy:cursor-progress aria-busy:active:scale-100 motion-reduce:active:scale-100 motion-reduce:active:brightness-90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-60",
     variants[variant],
     className,
   );

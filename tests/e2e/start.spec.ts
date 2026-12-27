@@ -8,7 +8,7 @@ test("a visitor starts discovery with one private link", async ({ page, browser 
   const email = newEmail();
   const idea = "Online booking for my clinic.\nPatients <b>phone</b> all day.";
   await start(page, email, idea);
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Link sent to your inbox" })).toBeFocused();
   await expect(page.getByText(email)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -51,7 +51,7 @@ test("repeated requests stop, and nothing typed is lost", async ({ page }) => {
   const email = newEmail();
   for (let i = 0; i < 3; i++) {
     await start(page, email);
-    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Link sent to your inbox" })).toBeVisible();
   }
   await start(page, email);
   await expect(page.getByText("try again in an hour")).toBeVisible();
@@ -91,7 +91,7 @@ test("buttons show that they are working, and a second click does nothing", asyn
   await expect(sending).toHaveAttribute("aria-busy", "true");
   await expect(sending).toBeFocused();
   await sending.press("Enter");
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Link sent to your inbox" })).toBeVisible();
   expect(await mailTo(email)).toHaveLength(1);
 
   await page.goto(linkIn((await mailTo(email))[0]!));
