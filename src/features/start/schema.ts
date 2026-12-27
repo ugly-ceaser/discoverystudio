@@ -11,7 +11,7 @@ export const startSchema = z.object({
   idea: z
     .string()
     .max(4000, "Use 4,000 characters or fewer.")
-    .refine((text) => text.trim().length > 0, "Tell us a little about your product."),
+    .refine((text) => text.trim().length > 0, "Tell us your idea first. One sentence is enough."),
   email: emailField,
   consent: z.literal(true, "Tick the box to agree before we send your link."),
 });

@@ -52,7 +52,7 @@ export async function openNewestLink(page: Page, email: string) {
 /** Starts discovery and opens the link, ending on the first setup step. */
 export async function openProject(page: Page, email: string, idea?: string) {
   await start(page, email, idea);
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Link sent to your inbox" })).toBeVisible();
   await openNewestLink(page, email);
   await expect(page.getByRole("heading", { name: "Name your project" })).toBeVisible();
 }

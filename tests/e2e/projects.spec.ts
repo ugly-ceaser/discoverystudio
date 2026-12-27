@@ -122,7 +122,7 @@ test("nobody can open or change another client's project", async ({ page, browse
 test("an idea survives when the first link was never opened", async ({ page }) => {
   const email = newEmail();
   await start(page, email, "Never opened the first link");
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Link sent to your inbox" })).toBeVisible();
   await requestSignIn(page, email);
   await openNewestLink(page, email);
   await expect(page.getByText("Never opened the first link")).toBeVisible();
